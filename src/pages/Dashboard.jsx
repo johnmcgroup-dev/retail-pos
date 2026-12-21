@@ -21,6 +21,7 @@ import StaffSalesWidget from "../components/dashboard/StaffSalesWidget";
 import LowStockAlerts from "../components/dashboard/LowStockAlerts";
 import DailySalesTrendCard from "../components/dashboard/DailySalesTrendCard";
 import SubscriptionTrendsSection from "../components/dashboard/SubscriptionTrendsSection";
+import DeliveryUpdatesCard from "../components/logistics/DeliveryUpdatesCard";
 import ClickableCard from "../components/details/ClickableCard";
 import CardDetailDialog from "../components/details/CardDetailDialog";
 
@@ -359,6 +360,9 @@ export default function Dashboard() {
           showSymbol,
         })}
       />
+
+      {/* Deliveries to update — mark shipped or delivered from here */}
+      <DeliveryUpdatesCard currency={currency} showSymbol={showSymbol} />
 
       {/* Staff Sales Widget */}
       <StaffSalesWidget

@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 const STEPS = [
   { key: "pending", label: "Booked" },
   { key: "assigned", label: "Assigned" },
-  { key: "in_transit", label: "On the way" },
+  { key: "in_transit", label: "Shipped" },
   { key: "delivered", label: "Delivered" },
 ];
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
+import { getCurrencySymbol } from "@/utils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -101,7 +102,7 @@ function PayPurchaseDialog({ open, onClose, purchase, vendor, companyId }) {
           )}
           <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 text-sm flex justify-between">
             <span className="text-orange-700">Amount Due:</span>
-            <span className="font-bold text-orange-900">₦{amountDue.toLocaleString()}</span>
+            <span className="font-bold text-orange-900">{getCurrencySymbol()}{amountDue.toLocaleString()}</span>
           </div>
           <div>
             <Label>Amount to Pay</Label>
@@ -431,7 +432,7 @@ export default function Stocking() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card><CardContent className="p-4 flex items-center justify-between">
-          <div><p className="text-xs text-slate-500">Total Purchases</p><p className="text-xl font-bold text-slate-900">₦{totalStockValue.toLocaleString()}</p></div>
+          <div><p className="text-xs text-slate-500">Total Purchases</p><p className="text-xl font-bold text-slate-900">{getCurrencySymbol()}{totalStockValue.toLocaleString()}</p></div>
           <DollarSign className="w-8 h-8 text-green-500" />
         </CardContent></Card>
         <Card><CardContent className="p-4 flex items-center justify-between">
@@ -523,7 +524,7 @@ export default function Stocking() {
                       <div className="mt-2 p-2 bg-blue-50 rounded-lg text-xs text-blue-800 flex flex-wrap gap-3">
                         {selectedVendor.phone && <span>📞 {selectedVendor.phone}</span>}
                         {selectedVendor.bank_name && <span>🏦 {selectedVendor.bank_name} — {selectedVendor.bank_account_number}</span>}
-                        <span className="text-orange-700 font-semibold">Outstanding: ₦{(selectedVendor.outstanding_balance || 0).toLocaleString()}</span>
+                        <span className="text-orange-700 font-semibold">Outstanding: {getCurrencySymbol()}{(selectedVendor.outstanding_balance || 0).toLocaleString()}</span>
                       </div>
                     )}
                   </div>
@@ -536,7 +537,7 @@ export default function Stocking() {
                           <tr>
                             <th className="text-left p-2 font-semibold text-slate-700 min-w-[160px]">Product</th>
                             <th className="text-right p-2 font-semibold text-slate-700 w-20">Qty</th>
-                            <th className="text-right p-2 font-semibold text-slate-700 w-28">Unit Cost (₦)</th>
+                            <th className="text-right p-2 font-semibold text-slate-700 w-28">Unit Cost ({getCurrencySymbol()})</th>
                             <th className="text-left p-2 font-semibold text-slate-700 w-36">Batch #</th>
                             <th className="text-left p-2 font-semibold text-slate-700 w-32">Mfg Date</th>
                             <th className="text-left p-2 font-semibold text-slate-700 w-32">Exp Date</th>
@@ -582,7 +583,7 @@ export default function Stocking() {
                                 <td className="p-2">
                                   <Input type="date" value={item.expiration_date} onChange={e => updateItem(index, "expiration_date", e.target.value)} className="text-xs w-32" />
                                 </td>
-                                <td className="p-2 text-right font-medium">₦{lineTotal.toLocaleString()}</td>
+                                <td className="p-2 text-right font-medium">{getCurrencySymbol()}{lineTotal.toLocaleString()}</td>
                                 <td className="p-2">
                                   <Button type="button" variant="ghost" size="icon" onClick={() => items.length > 1 && setItems(items.filter((_, i) => i !== index))} disabled={items.length === 1} className="text-red-500 h-8 w-8">
                                     <Trash2 className="w-4 h-4" />
@@ -613,9 +614,9 @@ export default function Stocking() {
                   </div>
 
                   <div className="bg-slate-50 rounded-lg p-4 space-y-1.5">
-                    <div className="flex justify-between text-sm"><span className="text-slate-600">Subtotal</span><span>₦{subtotal.toLocaleString()}</span></div>
-                    <div className="flex justify-between text-sm"><span className="text-slate-600">Tax ({taxRate}%)</span><span>₦{taxAmount.toFixed(2)}</span></div>
-                    <div className="flex justify-between text-base font-bold border-t pt-2"><span>Total</span><span className="text-blue-600">₦{total.toLocaleString()}</span></div>
+                    <div className="flex justify-between text-sm"><span className="text-slate-600">Subtotal</span><span>{getCurrencySymbol()}{subtotal.toLocaleString()}</span></div>
+                    <div className="flex justify-between text-sm"><span className="text-slate-600">Tax ({taxRate}%)</span><span>{getCurrencySymbol()}{taxAmount.toFixed(2)}</span></div>
+                    <div className="flex justify-between text-base font-bold border-t pt-2"><span>Total</span><span className="text-blue-600">{getCurrencySymbol()}{total.toLocaleString()}</span></div>
                   </div>
 
                   <Button type="submit" disabled={saveMutation.isPending} className="w-full bg-blue-600 hover:bg-blue-700">
@@ -664,8 +665,8 @@ export default function Stocking() {
                               {(purchase.items || []).length > 2 && <Badge variant="outline" className="text-xs">+{purchase.items.length - 2}</Badge>}
                             </div>
                           </td>
-                          <td className="p-3 text-right font-bold">₦{(purchase.total_amount || 0).toLocaleString()}</td>
-                          <td className="p-3 text-right text-green-700 font-medium">₦{(purchase.amount_paid || 0).toLocaleString()}</td>
+                          <td className="p-3 text-right font-bold">{getCurrencySymbol()}{(purchase.total_amount || 0).toLocaleString()}</td>
+                          <td className="p-3 text-right text-green-700 font-medium">{getCurrencySymbol()}{(purchase.amount_paid || 0).toLocaleString()}</td>
                           <td className="p-3">
                             <Badge className={
                               purchase.payment_status === 'paid' ? 'bg-green-100 text-green-700' :

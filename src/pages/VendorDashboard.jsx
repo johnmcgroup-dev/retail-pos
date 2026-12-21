@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { getCurrencySymbol } from "@/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +10,7 @@ import { format } from "date-fns";
 import { Building2, Wallet, CreditCard, Landmark, ArrowLeft, Phone, Mail, Plus } from "lucide-react";
 import RecordVendorPaymentDialog from "@/components/vendors/RecordVendorPaymentDialog";
 
-const naira = (n) => "₦" + (Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const naira = (n) => getCurrencySymbol() + (Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default function VendorDashboard() {
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);

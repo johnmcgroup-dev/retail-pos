@@ -5,16 +5,11 @@ import { base44 } from "@/api/base44Client";
 import DeliveryDialog from "@/components/logistics/DeliveryDialog";
 import DeliveryRatesCard from "@/components/logistics/DeliveryRatesCard";
 import DeliveryTracker from "@/components/logistics/DeliveryTracker";
+import { setDeliveryStatus } from "@/lib/deliveryStatus";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/components/utils";
 import { Bike, CircleDollarSign, PackageCheck, Plus, Truck } from "lucide-react";
-
-const NEXT_STATUS = {
-  pending: { status: "assigned", label: "Mark assigned" },
-  assigned: { status: "in_transit", label: "Mark in transit" },
-  in_transit: { status: "delivered", label: "Mark delivered" },
-};
 
 const STATUS_STYLES = {
   pending: "bg-amber-100 text-amber-800 border-amber-200",
@@ -92,9 +87,11 @@ export default function Logistics() {
   const visible =
     filter === "open"
       ? open
-      : filter === "delivered"
-        ? delivered
-        : deliveries;
+      : filter === "shipped"
+        ? inTransit
+        : filter === "delivered"
+          ? delivered
+          : deliveries;
 
   const createDelivery = async (values) => {
     setSaving(true);
@@ -127,16 +124,8 @@ export default function Logistics() {
     }
   };
 
-  const advance = async (delivery) => {
-    const next = NEXT_STATUS[delivery.status];
-    if (!next) return;
-    const now = new Date().toISOString();
-    await base44.entities.Delivery.update(delivery.id, {
-      status: next.status,
-      ...(next.status === "assigned" ? { assigned_at: now } : {}),
-      ...(next.status === "in_transit" ? { in_transit_at: now } : {}),
-      ...(next.status === "delivered" ? { delivered_at: now } : {}),
-    });
+  const updateStatus = async (delivery, status) => {
+    await setDeliveryStatus(delivery, status);
     refetch();
   };
 
@@ -185,7 +174,7 @@ export default function Logistics() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-4">
         {[
           { label: "Open deliveries", value: open.length, icon: Truck, tone: "text-blue-600 bg-blue-50" },
-          { label: "In transit", value: inTransit.length, icon: Bike, tone: "text-purple-600 bg-purple-50" },
+          { label: "Shipped", value: inTransit.length, icon: Bike, tone: "text-purple-600 bg-purple-50" },
           { label: "Delivered", value: delivered.length, icon: PackageCheck, tone: "text-green-600 bg-green-50" },
           {
             label: "Fares collected",
@@ -209,6 +198,7 @@ export default function Logistics() {
       <div className="flex gap-1.5">
         {[
           { key: "open", label: "Open" },
+          { key: "shipped", label: "Shipped" },
           { key: "delivered", label: "Delivered" },
           { key: "all", label: "All" },
         ].map((tab) => (
@@ -281,11 +271,24 @@ export default function Logistics() {
 
               {!["delivered", "cancelled"].includes(delivery.status) && (
                 <div className="flex flex-wrap gap-2 mt-3">
-                  {NEXT_STATUS[delivery.status] && (
-                    <Button size="sm" onClick={() => advance(delivery)} className="bg-blue-600 hover:bg-blue-700">
-                      {NEXT_STATUS[delivery.status].label}
+                  {delivery.status !== "in_transit" && (
+                    <Button
+                      size="sm"
+                      onClick={() => updateStatus(delivery, "in_transit")}
+                      className="bg-purple-600 hover:bg-purple-700"
+                    >
+                      <Truck className="w-3.5 h-3.5 mr-1.5" />
+                      Mark shipped
                     </Button>
                   )}
+                  <Button
+                    size="sm"
+                    onClick={() => updateStatus(delivery, "delivered")}
+                    className="bg-green-600 hover:bg-green-700"
+                  >
+                    <PackageCheck className="w-3.5 h-3.5 mr-1.5" />
+                    Mark delivered
+                  </Button>
                   <Button size="sm" variant="outline" onClick={() => togglePaid(delivery)}>
                     {delivery.payment_status === "paid" ? "Mark unpaid" : "Mark fare paid"}
                   </Button>

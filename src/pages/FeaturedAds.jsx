@@ -115,7 +115,7 @@ export default function FeaturedAds() {
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
           <p className="text-[10px] uppercase tracking-wide text-amber-700">Awaiting review</p>
           <p className="text-sm font-bold text-amber-900">
-            {ads.filter((ad) => ad.status === "pending").length} · {formatCurrency(pendingValue, "NGN")}
+            {ads.filter((ad) => ad.status === "pending").length} · {formatCurrency(pendingValue)}
           </p>
         </div>
       </div>
@@ -177,7 +177,7 @@ export default function FeaturedAds() {
                     <p className="text-xs text-slate-600 mt-1 line-clamp-2">{ad.headline}</p>
                   )}
                   <p className="text-[11px] text-slate-500 mt-1">
-                    {formatCurrency(ad.price, "NGN")} · {ad.duration_days} days
+                    {formatCurrency(ad.price)} · {ad.duration_days} days
                     {ad.payment_reference ? ` · ref ${ad.payment_reference}` : ""}
                     {ad.requested_at ? ` · asked ${format(new Date(ad.requested_at), "d MMM")}` : ""}
                   </p>

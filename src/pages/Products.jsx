@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { getCurrencySymbol } from "@/utils";
 import { generateLowStockAlerts } from "@/lib/generateLowStockAlerts";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -274,10 +275,10 @@ export default function Products() {
               <div className="space-y-1 text-sm text-slate-600 mb-3">
                 <p>SKU: {product.sku || "N/A"}</p>
                 <p className="font-semibold text-lg text-blue-600">
-                  ₦{product.selling_price?.toFixed(2)}
+                  {getCurrencySymbol()}{product.selling_price?.toFixed(2)}
                 </p>
                 {product.cost_price && (
-                  <p className="text-xs">Cost: ₦{product.cost_price.toFixed(2)}</p>
+                  <p className="text-xs">Cost: {getCurrencySymbol()}{product.cost_price.toFixed(2)}</p>
                 )}
               </div>
 

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { getCurrencySymbol } from "@/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
@@ -102,7 +103,7 @@ export default function RecordVendorPaymentDialog({ open, onClose, vendors, comp
               <SelectContent>
                 {vendors.map(v => (
                   <SelectItem key={v.id} value={v.id}>
-                    {v.name} {v.outstanding_balance > 0 ? `(Owes ₦${(v.outstanding_balance || 0).toLocaleString()})` : ""}
+                    {v.name} {v.outstanding_balance > 0 ? `(Owes ${getCurrencySymbol()}${(v.outstanding_balance || 0).toLocaleString()})` : ""}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -110,7 +111,7 @@ export default function RecordVendorPaymentDialog({ open, onClose, vendors, comp
           </div>
 
           <div>
-            <Label className="text-sm font-semibold mb-1.5 block">Amount (₦) *</Label>
+            <Label className="text-sm font-semibold mb-1.5 block">Amount ({getCurrencySymbol()}) *</Label>
             <Input
               type="number"
               step="0.01"
@@ -121,7 +122,7 @@ export default function RecordVendorPaymentDialog({ open, onClose, vendors, comp
             />
             {selectedVendor?.outstanding_balance > 0 && (
               <p className="text-xs text-slate-500 mt-1">
-                Outstanding: ₦{(selectedVendor.outstanding_balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                Outstanding: {getCurrencySymbol()}{(selectedVendor.outstanding_balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
               </p>
             )}
           </div>

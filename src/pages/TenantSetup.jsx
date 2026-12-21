@@ -297,7 +297,8 @@ export default function TenantSetup({ onComplete, preview = false }) {
               </Button>
 
               <p className="text-center text-xs text-slate-500 mt-2">
-                14-day free trial · {pricing.format(priceFor("monthly", config))}/month or{" "}
+                14-day free trial — <span className="font-semibold text-emerald-700">no card required</span> ·{" "}
+                {pricing.format(priceFor("monthly", config))}/month or{" "}
                 {pricing.format(priceFor("annual", config))}/year ({pricing.currency}). You confirm
                 your plan on the next screen.
               </p>

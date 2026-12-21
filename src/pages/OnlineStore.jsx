@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { getCurrencySymbol } from "@/utils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -145,7 +146,7 @@ export default function OnlineStore() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm opacity-90">Online Revenue</p>
-                <p className="text-2xl font-bold">₦{totalRevenue.toFixed(2)}</p>
+                <p className="text-2xl font-bold">{getCurrencySymbol()}{totalRevenue.toFixed(2)}</p>
               </div>
               <CreditCard className="w-10 h-10 opacity-80" />
             </div>

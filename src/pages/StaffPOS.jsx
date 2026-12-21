@@ -9,6 +9,7 @@ import SaleHistoryDialog from "@/components/pos/SaleHistoryDialog";
 import CustomerPaymentDialog from "@/components/pos/CustomerPaymentDialog";
 import PinnedItems from "@/components/pos/PinnedItems";
 import { offlineCache, CACHE_KEYS } from "@/components/utils";
+import { getCurrencySymbol } from "@/utils";
 import { useOnlineStatus } from "@/components/shared/useOnlineStatus";
 import { playScanBeep, playErrorBuzz } from "@/components/pos/scanSound";
 import SearchInput from "@/components/shared/SearchInput";
@@ -374,7 +375,7 @@ export default function StaffPOS() {
   createSaleRef.current = createSaleMutation;
 
   const currency = company?.currency || "NGN";
-  const fmt = (n) => `${currency === "NGN" ? "₦" : currency}${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmt = (n) => `${getCurrencySymbol(currency)}${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const handleScanResult = (text) => {
     setSearchTerm(text);

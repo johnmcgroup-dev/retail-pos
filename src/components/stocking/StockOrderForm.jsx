@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Trash2, PackagePlus, Building2 } from "lucide-react";
 import { format } from "date-fns";
+import { useActiveCurrency } from "@/hooks/useActiveCurrency";
 
 const EMPTY_ITEM = { product_id: "", quantity: 1, unit_cost: 0, batch_number: "", manufacturing_date: "", expiration_date: "" };
 
@@ -17,6 +18,7 @@ export default function StockOrderForm({ products, vendors, companyId, onSuccess
   const [items, setItems] = useState([{ ...EMPTY_ITEM }]);
   const [notes, setNotes] = useState("");
   const [taxRate, setTaxRate] = useState(0);
+  const { symbol } = useActiveCurrency();
 
   const getProduct = (pid) => products.find(p => p.id === pid);
 
@@ -297,7 +299,7 @@ export default function StockOrderForm({ products, vendors, companyId, onSuccess
                       />
                     </td>
                     <td className="p-2 text-right font-medium text-slate-900">
-                      ₦{lineTotal.toFixed(2)}
+                      {symbol}{lineTotal.toFixed(2)}
                     </td>
                     <td className="p-2">
                       <Button
@@ -351,15 +353,15 @@ export default function StockOrderForm({ products, vendors, companyId, onSuccess
       <div className="bg-slate-50 rounded-lg p-4 space-y-2">
         <div className="flex justify-between text-sm">
           <span className="text-slate-600">Subtotal</span>
-          <span className="font-medium text-slate-900">₦{subtotal.toFixed(2)}</span>
+          <span className="font-medium text-slate-900">{symbol}{subtotal.toFixed(2)}</span>
         </div>
         <div className="flex justify-between text-sm">
           <span className="text-slate-600">Tax ({taxRate}%)</span>
-          <span className="font-medium text-slate-900">₦{taxAmount.toFixed(2)}</span>
+          <span className="font-medium text-slate-900">{symbol}{taxAmount.toFixed(2)}</span>
         </div>
         <div className="flex justify-between text-lg font-bold border-t pt-2">
           <span className="text-slate-900">Total</span>
-          <span className="text-blue-600">₦{total.toFixed(2)}</span>
+          <span className="text-blue-600">{symbol}{total.toFixed(2)}</span>
         </div>
       </div>
 

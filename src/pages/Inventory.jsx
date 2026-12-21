@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { getCurrencySymbol } from "@/utils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -353,9 +354,9 @@ export default function Inventory() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-slate-600">Total Stock Valuation</p>
-                <p className="text-2xl font-bold text-slate-900">₦{totalStockValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                <p className="text-2xl font-bold text-slate-900">{getCurrencySymbol()}{totalStockValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
               </div>
-              <div className="text-green-500">₦</div>
+              <div className="text-green-500">{getCurrencySymbol()}</div>
             </div>
           </CardContent>
         </Card>
@@ -526,7 +527,7 @@ export default function Inventory() {
                         )}
                       </td>
                       <td className="p-4 text-right font-medium text-slate-900">
-                        ₦{(inv.quantity * (inv.product?.cost_price || 0)).toFixed(2)}
+                        {getCurrencySymbol()}{(inv.quantity * (inv.product?.cost_price || 0)).toFixed(2)}
                       </td>
                       <td className="p-4">
                         {isLowStock && (
@@ -595,7 +596,7 @@ export default function Inventory() {
                       <span className={`font-semibold ${isLowStock ? "text-red-600" : "text-slate-900"}`}>Qty: {inv.quantity}</span>
                       {inv.location && <span className="text-slate-500 flex items-center gap-0.5"><MapPin className="w-3 h-3" />{inv.location}</span>}
                     </div>
-                    <span className="font-medium text-slate-900">₦{(inv.quantity * (inv.product?.cost_price || 0)).toFixed(2)}</span>
+                    <span className="font-medium text-slate-900">{getCurrencySymbol()}{(inv.quantity * (inv.product?.cost_price || 0)).toFixed(2)}</span>
                   </div>
                   <div className="flex gap-1 pl-10 flex-wrap">
                     {isLowStock && <Badge variant="destructive" className="bg-red-100 text-red-700">Low Stock</Badge>}

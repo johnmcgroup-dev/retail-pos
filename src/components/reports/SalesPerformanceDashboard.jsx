@@ -4,10 +4,12 @@ import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Cart
 import { TrendingUp, TrendingDown, DollarSign, ShoppingCart, Users, Award } from "lucide-react";
 import { format, startOfDay, subDays, eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, startOfWeek, startOfMonth } from "date-fns";
 import { Badge } from "@/components/ui/badge";
+import { useActiveCurrency } from "@/hooks/useActiveCurrency";
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316'];
 
 export default function SalesPerformanceDashboard({ sales, products, dateRange, isLoading }) {
+  const { symbol } = useActiveCurrency();
   // Sales trends data
   const trendsData = useMemo(() => {
     if (!sales.length) return [];
@@ -125,7 +127,7 @@ export default function SalesPerformanceDashboard({ sales, products, dateRange, 
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-slate-600">Total Revenue</p>
-                <p className="text-2xl font-bold text-slate-900">₦{totalRevenue.toFixed(2)}</p>
+                <p className="text-2xl font-bold text-slate-900">{symbol}{totalRevenue.toFixed(2)}</p>
                 <div className="flex items-center gap-1 mt-1">
                   {growth >= 0 ? (
                     <TrendingUp className="w-4 h-4 text-green-600" />
@@ -160,7 +162,7 @@ export default function SalesPerformanceDashboard({ sales, products, dateRange, 
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-slate-600">Avg Transaction</p>
-                <p className="text-2xl font-bold text-slate-900">₦{avgTransaction.toFixed(2)}</p>
+                <p className="text-2xl font-bold text-slate-900">{symbol}{avgTransaction.toFixed(2)}</p>
                 <p className="text-xs text-slate-500 mt-1">Per order</p>
               </div>
               <Award className="w-10 h-10 text-purple-500" />
@@ -194,7 +196,7 @@ export default function SalesPerformanceDashboard({ sales, products, dateRange, 
               <XAxis dataKey="date" />
               <YAxis />
               <Tooltip 
-                formatter={(value) => `₦${value.toFixed(2)}`}
+                formatter={(value) => `${symbol}${value.toFixed(2)}`}
                 contentStyle={{ backgroundColor: 'white', border: '1px solid #e2e8f0' }}
               />
               <Legend />
@@ -225,7 +227,7 @@ export default function SalesPerformanceDashboard({ sales, products, dateRange, 
                 <YAxis dataKey="name" type="category" width={150} />
                 <Tooltip 
                   formatter={(value, name) => {
-                    if (name === 'revenue') return `₦${value.toFixed(2)}`;
+                    if (name === 'revenue') return `${symbol}${value.toFixed(2)}`;
                     return value;
                   }}
                   contentStyle={{ backgroundColor: 'white', border: '1px solid #e2e8f0' }}
@@ -250,7 +252,7 @@ export default function SalesPerformanceDashboard({ sales, products, dateRange, 
                   cx="50%"
                   cy="50%"
                   labelLine={false}
-                  label={(entry) => `${entry.name}: ₦${entry.value.toFixed(0)}`}
+                  label={(entry) => `${entry.name}: ${symbol}${entry.value.toFixed(0)}`}
                   outerRadius={120}
                   fill="#8884d8"
                   dataKey="value"
@@ -260,7 +262,7 @@ export default function SalesPerformanceDashboard({ sales, products, dateRange, 
                   ))}
                 </Pie>
                 <Tooltip 
-                  formatter={(value) => `₦${value.toFixed(2)}`}
+                  formatter={(value) => `${symbol}${value.toFixed(2)}`}
                   contentStyle={{ backgroundColor: 'white', border: '1px solid #e2e8f0' }}
                 />
               </PieChart>
@@ -312,10 +314,10 @@ export default function SalesPerformanceDashboard({ sales, products, dateRange, 
                     <td className="p-3 text-right text-slate-700">{product.quantity}</td>
                     <td className="p-3 text-right text-slate-700">{product.orders}</td>
                     <td className="p-3 text-right font-bold text-green-600">
-                      ₦{product.revenue.toFixed(2)}
+                      {symbol}{product.revenue.toFixed(2)}
                     </td>
                     <td className="p-3 text-right text-slate-700">
-                      ₦{(product.revenue / product.quantity).toFixed(2)}
+                      {symbol}{(product.revenue / product.quantity).toFixed(2)}
                     </td>
                   </tr>
                 ))}

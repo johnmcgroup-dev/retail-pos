@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { getCurrencySymbol } from "@/utils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -178,7 +179,7 @@ function PayVendorDialog({ open, onClose, vendor, companyId }) {
             </div>
           )}
           <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 text-sm">
-            <p className="text-orange-700">Outstanding Balance: <span className="font-bold text-orange-900">₦{(vendor?.outstanding_balance || 0).toLocaleString()}</span></p>
+            <p className="text-orange-700">Outstanding Balance: <span className="font-bold text-orange-900">{getCurrencySymbol()}{(vendor?.outstanding_balance || 0).toLocaleString()}</span></p>
           </div>
           <div>
             <Label>Amount to Pay *</Label>
@@ -271,13 +272,13 @@ export default function Vendors() {
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-slate-500">Total Purchased</p>
-            <p className="text-2xl font-bold text-slate-900">₦{totalPurchases.toLocaleString()}</p>
+            <p className="text-2xl font-bold text-slate-900">{getCurrencySymbol()}{totalPurchases.toLocaleString()}</p>
           </CardContent>
         </Card>
         <Card className="col-span-2 md:col-span-1">
           <CardContent className="p-4">
             <p className="text-xs text-slate-500">Outstanding Balance</p>
-            <p className="text-2xl font-bold text-red-600">₦{totalOutstanding.toLocaleString()}</p>
+            <p className="text-2xl font-bold text-red-600">{getCurrencySymbol()}{totalOutstanding.toLocaleString()}</p>
           </CardContent>
         </Card>
       </div>
@@ -327,12 +328,12 @@ export default function Vendors() {
                 <div className="grid grid-cols-2 gap-3 py-3 border-t border-b mb-3">
                   <div>
                     <p className="text-xs text-slate-500">Total Supplies</p>
-                    <p className="font-bold text-slate-900 text-sm">₦{(vendor.total_purchases || 0).toLocaleString()}</p>
+                    <p className="font-bold text-slate-900 text-sm">{getCurrencySymbol()}{(vendor.total_purchases || 0).toLocaleString()}</p>
                   </div>
                   <div>
                     <p className="text-xs text-slate-500">Outstanding</p>
                     <p className={`font-bold text-sm ${vendor.outstanding_balance > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                      ₦{(vendor.outstanding_balance || 0).toLocaleString()}
+                      {getCurrencySymbol()}{(vendor.outstanding_balance || 0).toLocaleString()}
                     </p>
                   </div>
                 </div>
@@ -346,7 +347,7 @@ export default function Vendors() {
                     onClick={() => setPayDialogVendor(vendor)}
                   >
                     <CreditCard className="w-3 h-3" />
-                    Pay ₦{(vendor.outstanding_balance || 0).toLocaleString()}
+                    Pay {getCurrencySymbol()}{(vendor.outstanding_balance || 0).toLocaleString()}
                   </Button>
                 )}
               </CardContent>

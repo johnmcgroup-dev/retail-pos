@@ -3,9 +3,10 @@ import { Button } from "@/components/ui/button";
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { getCurrencySymbol } from "@/utils";
 
 export default function InventoryReportDownload({ inventory, companies, totalStockValue, currency = "NGN" }) {
-  const sym = currency === "NGN" ? "\u20a6" : "";
+  const sym = getCurrencySymbol(currency);
 
   const generateReport = () => {
     if (!inventory || inventory.length === 0) {

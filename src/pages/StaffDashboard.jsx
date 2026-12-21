@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ShoppingCart, TrendingUp, Calendar, Receipt, ArrowRight, Award } from "lucide-react";
 import { format } from "date-fns";
+import { getCurrencySymbol } from "@/utils";
 
 export default function StaffDashboard() {
   const { data: user } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me(), staleTime: 5 * 60 * 1000 });
@@ -29,7 +30,7 @@ export default function StaffDashboard() {
   });
 
   const currency = company?.currency || "NGN";
-  const sym = currency === "NGN" ? "₦" : currency + " ";
+  const sym = getCurrencySymbol(currency);
   const fmt = (n) => `${sym}${Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   // Only this staff member's sales — matched by cashier email OR the record's creator

@@ -67,10 +67,20 @@ export const CURRENCIES: Record<string, { name: string; symbol: string; code: st
 // Active display currency is set once from the company record (see Layout/Settings).
 let activeCurrency = "NGN";
 let activeShowSymbol = true;
+const listeners = new Set<() => void>();
 
 export function setActiveCurrency(code?: string, showSymbol?: boolean) {
   if (code) activeCurrency = code;
   if (showSymbol !== undefined) activeShowSymbol = showSymbol;
+  // Tell every mounted screen to redraw with the new country's symbol.
+  listeners.forEach((listener) => listener());
+}
+
+export function subscribeCurrency(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 export function getActiveCurrency(): string {
