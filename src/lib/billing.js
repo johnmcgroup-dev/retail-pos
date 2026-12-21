@@ -1,35 +1,50 @@
 /**
  * Subscription billing rules.
  *
- * A store pays either an annual or a monthly subscription from day one — there
- * is no free trial and no one-off activation fee (the fee stays configurable and
- * is simply 0 by default). A store is only open while its billing status is
+ * Plans are quoted in US dollars and sold as four options: a 14-day free trial,
+ * monthly, annual (12 months paid + 2 free = 14 months of access) and a one-time
+ * unlimited partnership. A store is only open while its billing status is
  * active, complimentary, or the developer has granted manual access.
  * The developer can change every number here from Company Setup → Subscription.
  */
 
+import { formatMoney } from "@/lib/currency";
+import { ANNUAL_COVERED_MONTHS, planForCompany, planUsd } from "@/lib/plans";
+
 export const BILLING_DEFAULTS = {
   activation_fee: 0,
-  first_month_price: 1500,
-  annual_price: 125000,
-  monthly_price: 13500,
-  trials_enabled: false,
-  trial_days: 0,
+  first_month_price: 0,
+  annual_price: 576,
+  monthly_price: 49,
+  one_time_price: 3500,
+  trials_enabled: true,
+  trial_days: 14,
+  pricing_currency: "USD",
   payment_instructions: "",
   checkout_url_annual: "",
   checkout_url_monthly: "",
   checkout_url_first_month: "",
+  stripe_enabled: true,
+  stripe_checkout_url: "",
+  flutterwave_enabled: false,
+  flutterwave_checkout_url: "",
+  paystack_enabled: false,
+  paystack_checkout_url: "",
+  bank_transfer_enabled: true,
 };
 
-/** Readable name of each plan, used wherever a cycle is shown to a tenant. */
+/** Readable name of each plan, used wherever a plan is shown to a tenant. */
 export const PLAN_LABELS = {
+  trial: "14-day free trial",
   first_month: "First month",
   monthly: "Monthly",
   annual: "Annual",
+  unlimited: "Unlimited partnership",
+  one_time: "Unlimited partnership",
 };
 
-export function planLabel(cycle) {
-  return PLAN_LABELS[cycle] || PLAN_LABELS.annual;
+export function planLabel(plan) {
+  return PLAN_LABELS[plan] || PLAN_LABELS.monthly;
 }
 
 const STATUS_LABELS = {
@@ -40,22 +55,17 @@ const STATUS_LABELS = {
   comped: "Complimentary",
 };
 
+/** Plan amounts are in USD; every screen converts them for the visitor. */
 export function money(value) {
-  const amount = Number(value || 0);
-  return `₦${amount.toLocaleString("en-NG", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: amount % 1 === 0 ? 0 : 2,
-  })}`;
+  return formatMoney(Number(value || 0), "USD");
 }
 
 export function withDefaults(config) {
   return { ...BILLING_DEFAULTS, ...(config || {}) };
 }
 
-export function priceFor(cycle, config) {
-  const cfg = withDefaults(config);
-  if (cycle === "first_month") return cfg.first_month_price;
-  return cycle === "monthly" ? cfg.monthly_price : cfg.annual_price;
+export function priceFor(plan, config) {
+  return planUsd(plan, withDefaults(config));
 }
 
 /**
@@ -80,9 +90,10 @@ export function checkoutLinkFor(cycle, config, reference) {
   }
 }
 
+/** What the annual plan saves against paying monthly for the same 14 months. */
 export function annualSaving(config) {
   const cfg = withDefaults(config);
-  return cfg.monthly_price * 12 - cfg.annual_price;
+  return cfg.monthly_price * ANNUAL_COVERED_MONTHS - cfg.annual_price;
 }
 
 export function activationFee(company, config) {
@@ -95,6 +106,13 @@ export function addCycle(from, cycle) {
   const date = new Date(from || Date.now());
   if (cycle === "monthly" || cycle === "first_month") date.setMonth(date.getMonth() + 1);
   else date.setFullYear(date.getFullYear() + 1);
+  return date.toISOString().split("T")[0];
+}
+
+/** Date a fresh 14-day trial ends. */
+export function trialEndDate(days = 14) {
+  const date = new Date();
+  date.setDate(date.getDate() + Number(days || 14));
   return date.toISOString().split("T")[0];
 }
 
@@ -116,6 +134,11 @@ export function billingState(company) {
 
   if (company.billing_override) {
     return { status: "comped", label: "Manual billing — access granted", locked: false };
+  }
+
+  // A one-time unlimited partnership never renews, so it never falls due.
+  if (company.subscription_plan === "one_time") {
+    return { status: "active", label: "Unlimited partnership — no expiry", locked: false };
   }
 
   if (!company.billing_status) {
@@ -153,9 +176,9 @@ export function billingState(company) {
 /** What the store owes right now: setup fee (if unpaid) plus one billing cycle. */
 export function amountDue(company, config) {
   if (!billingState(company).locked) return 0;
-  const cycle = company?.billing_cycle || "annual";
+  const plan = planForCompany(company);
   const setup = company?.activation_paid ? 0 : activationFee(company, config);
-  return setup + priceFor(cycle, config);
+  return setup + priceFor(plan, config);
 }
 
 /** Legacy `status` value that matches a billing status, so older screens agree. */

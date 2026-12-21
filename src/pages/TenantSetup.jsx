@@ -6,8 +6,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Building2, ArrowRight, Store, Package, CheckCircle2, Loader2 } from "lucide-react";
-import { BILLING_DEFAULTS, money, priceFor } from "@/lib/billing";
+import { BILLING_DEFAULTS, priceFor } from "@/lib/billing";
 import SetupWalkthrough from "@/components/billing/SetupWalkthrough";
+import PlanPicker from "@/components/billing/PlanPicker";
+import CurrencyPicker from "@/components/billing/CurrencyPicker";
+import usePricing from "@/hooks/usePricing";
+import { useQuery } from "@tanstack/react-query";
+import { CURRENCIES } from "@/lib/currency";
 
 const SEED_STEPS = [
   "Creating your store...",
@@ -23,6 +28,8 @@ const slugify = (value) =>
     .replace(/^-+|-+$/g, "");
 
 export default function TenantSetup({ onComplete, preview = false }) {
+  const pricing = usePricing();
+  const [previewPlan, setPreviewPlan] = useState("monthly");
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
@@ -34,8 +41,14 @@ export default function TenantSetup({ onComplete, preview = false }) {
     phone: "",
     email: "",
     address: "",
-    currency: "NGN",
+    currency: pricing.currency,
   });
+
+  const { data: configs = [] } = useQuery({
+    queryKey: ["billingConfig"],
+    queryFn: () => base44.entities.BillingConfig.list(),
+  });
+  const config = { ...BILLING_DEFAULTS, ...(configs[0] || {}) };
 
   const storeName = (form.store_name || form.name).trim();
   const slug = slugify(storeName);
@@ -164,6 +177,11 @@ export default function TenantSetup({ onComplete, preview = false }) {
           <SetupWalkthrough stage={1} compact />
         </div>
 
+        <div className="mb-4 space-y-2">
+          <CurrencyPicker pricing={pricing} />
+          <PlanPicker plan={previewPlan} onChange={setPreviewPlan} config={config} pricing={pricing} />
+        </div>
+
         <Card className="shadow-2xl border-0">
           <CardHeader className="pb-4 border-b">
             <CardTitle className="flex items-center gap-2 text-lg">
@@ -245,12 +263,9 @@ export default function TenantSetup({ onComplete, preview = false }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="NGN">NGN — Naira</SelectItem>
-                      <SelectItem value="USD">USD — Dollar</SelectItem>
-                      <SelectItem value="GBP">GBP — Pound</SelectItem>
-                      <SelectItem value="EUR">EUR — Euro</SelectItem>
-                      <SelectItem value="GHS">GHS — Cedi</SelectItem>
-                      <SelectItem value="KES">KES — Shilling</SelectItem>
+                      {CURRENCIES.map((code) => (
+                        <SelectItem key={code} value={code}>{code}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -282,8 +297,9 @@ export default function TenantSetup({ onComplete, preview = false }) {
               </Button>
 
               <p className="text-center text-xs text-slate-500 mt-2">
-                No setup fee — {money(priceFor("monthly"))}/month or {money(priceFor("annual"))}/year.
-                You choose your plan on the next screen.
+                14-day free trial · {pricing.format(priceFor("monthly", config))}/month or{" "}
+                {pricing.format(priceFor("annual", config))}/year ({pricing.currency}). You confirm
+                your plan on the next screen.
               </p>
             </form>
           </CardContent>

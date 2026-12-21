@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { ShoppingCart, Store, Users, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
+import usePricing from "@/hooks/usePricing";
 
 /**
  * Landing page — smart entry point that routes users based on their context:
@@ -10,6 +11,7 @@ import { ShoppingCart, Store, Users, ArrowRight, CheckCircle2, Loader2 } from "l
  *  3. No params → choice: "Start new business" (register) or "Login to existing account"
  */
 export default function Landing() {
+  const pricing = usePricing();
   const [checking, setChecking] = useState(true);
   const [mode, setMode] = useState(null); // "invited" | "new" | "returning" | null
 
@@ -113,7 +115,10 @@ export default function Landing() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="font-bold text-white text-base">Start a New Business</p>
-              <p className="text-blue-200 text-xs mt-0.5">Register your own store — pay only ₦125,000/year or ₦13,500/month, no setup fee</p>
+              <p className="text-blue-200 text-xs mt-0.5">
+                14-day free trial, then {pricing.format(49)}/month ({pricing.currency}). Annual plan
+                adds 2 months free.
+              </p>
             </div>
             <ArrowRight className="w-5 h-5 text-blue-300 group-hover:translate-x-1 transition-transform" />
           </div>

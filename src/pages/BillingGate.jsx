@@ -1,11 +1,32 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import PlanPicker from "@/components/billing/PlanPicker";
+import CurrencyPicker from "@/components/billing/CurrencyPicker";
 import SetupWalkthrough from "@/components/billing/SetupWalkthrough";
-import { BILLING_DEFAULTS, billingState, checkoutLinkFor, money, priceFor, planLabel } from "@/lib/billing";
-import { CheckCircle2, Clock, CreditCard, Loader2, LogOut, MapPin, Store } from "lucide-react";
+import usePricing from "@/hooks/usePricing";
+import {
+  BILLING_DEFAULTS,
+  billingState,
+  planLabel,
+  priceFor,
+  trialEndDate,
+} from "@/lib/billing";
+import { billingCycleFor, planForCompany } from "@/lib/plans";
+import { availableGateways, gatewayLink } from "@/lib/gateways";
+import { formatMoney } from "@/lib/currency";
+import {
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  Landmark,
+  Loader2,
+  LogOut,
+  MapPin,
+  ShieldCheck,
+  Store,
+} from "lucide-react";
 
 const HEADLINES = {
   pending_activation: "Activate your store",
@@ -20,47 +41,76 @@ export default function BillingGate({ company, canManage = true, preview = false
   });
   const config = { ...BILLING_DEFAULTS, ...(configs[0] || {}) };
 
-  // Only the monthly and annual plans are sold now — a store that was created on
-  // the old ₦1,500 first-month plan starts on monthly instead.
-  const startingCycle = ["monthly", "annual"].includes(company?.billing_cycle)
-    ? company.billing_cycle
-    : "monthly";
-  const [cycle, setCycle] = useState(startingCycle);
+  const pricing = usePricing();
+  const [plan, setPlan] = useState(() => planForCompany(company));
   const [requested, setRequested] = useState(Boolean(company?.payment_requested_at));
+  const [trialStarted, setTrialStarted] = useState(false);
 
   const state = billingState(company);
-  const planPrice = priceFor(cycle, config);
-  const total = planPrice;
+  const planAmountUsd = priceFor(plan, config);
   const reference = `MYR-${String(company?.id || "").slice(-6).toUpperCase()}`;
   const storeName = company?.store_name || company?.name || "your store";
+
+  // Only the gateways that are switched on AND support this country/currency.
+  const gateways = useMemo(
+    () => availableGateways(pricing.country, pricing.currency, config),
+    [pricing.country, pricing.currency, config]
+  );
+  const [gatewayId, setGatewayId] = useState("");
+  const gateway = gateways.find((g) => g.id === gatewayId) || gateways[0] || null;
+
+  const checkoutUrl = gateway
+    ? gatewayLink(gateway, config, {
+        reference,
+        plan,
+        amount: planAmountUsd,
+        currency: config.pricing_currency || "USD",
+      })
+    : "";
+
+  const startTrial = useMutation({
+    mutationFn: () =>
+      base44.entities.Company.update(company.id, {
+        billing_status: "active",
+        status: "active",
+        subscription_plan: "trial",
+        billing_cycle: "monthly",
+        subscription_amount: 0,
+        trial_ends_at: trialEndDate(config.trial_days || 14),
+        next_billing_date: trialEndDate(config.trial_days || 14),
+        payment_requested_at: null,
+        first_active_at: company.first_active_at || new Date().toISOString(),
+      }),
+    onSuccess: () => setTrialStarted(true),
+  });
 
   const request = useMutation({
     mutationFn: () =>
       base44.entities.Company.update(company.id, {
-        billing_cycle: cycle,
-        subscription_plan: cycle,
-        subscription_amount: planPrice,
+        billing_cycle: billingCycleFor(plan),
+        subscription_plan: plan === "unlimited" ? "one_time" : plan,
+        subscription_amount: planAmountUsd,
         payment_requested_at: new Date().toISOString(),
       }),
     onSuccess: () => setRequested(true),
   });
 
-  // The hosted checkout page for the plan they picked, opened as soon as they proceed.
-  const checkoutLink = checkoutLinkFor(cycle, config, reference);
-
   const proceed = () => {
-    // In preview mode we only move to the payment screen — nothing is saved and
-    // no checkout window is opened.
     if (preview) {
-      setRequested(true);
+      if (plan === "trial") setTrialStarted(true);
+      else setRequested(true);
       return;
     }
-    // Record the request first so the store shows "activation requested" when the
-    // tenant comes back, then hand them straight to the payment processor.
+    if (plan === "trial") {
+      startTrial.mutate();
+      return;
+    }
+    // The request is only a record of intent — the store opens after the payment
+    // is verified by the provider or by the platform owner, never from here.
     request.mutate();
-    if (!checkoutLink) return;
-    const win = window.open(checkoutLink, "_blank", "noopener,noreferrer");
-    if (!win) window.location.href = checkoutLink;
+    if (!checkoutUrl) return;
+    const win = window.open(checkoutUrl, "_blank", "noopener,noreferrer");
+    if (!win) window.location.href = checkoutUrl;
   };
 
   // Staff accounts cannot pay for the store — they see why it is closed instead.
@@ -85,6 +135,8 @@ export default function BillingGate({ company, canManage = true, preview = false
     );
   }
 
+  const busy = request.isPending || startTrial.isPending;
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 to-slate-800 p-4">
       <div className="max-w-lg w-full bg-white rounded-2xl shadow-2xl overflow-hidden">
@@ -103,23 +155,57 @@ export default function BillingGate({ company, canManage = true, preview = false
         </div>
 
         <div className="p-6 space-y-5">
-          {requested ? (
+          {trialStarted ? (
             <>
               <div className="flex items-start gap-3 p-3 bg-green-50 border border-green-200 rounded-lg">
                 <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm font-semibold text-green-900">Activation requested</p>
+                  <p className="text-sm font-semibold text-green-900">Your 14-day trial is running</p>
                   <p className="text-xs text-green-800 mt-0.5">
-                    Your {planLabel(cycle).toLowerCase()} plan is being confirmed. The store opens as soon as
-                    your payment is received.
+                    Full access with 1 user and up to 25 products. It ends on{" "}
+                    {company?.trial_ends_at || trialEndDate(config.trial_days || 14)} — choose a paid
+                    plan before then to keep the store open.
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  setTrialStarted(false);
+                  setPlan("monthly");
+                }}
+              >
+                Choose a paid plan
+              </Button>
+            </>
+          ) : requested ? (
+            <>
+              <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                <Clock className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-amber-900">Waiting for payment confirmation</p>
+                  <p className="text-xs text-amber-800 mt-0.5">
+                    Your {planLabel(plan).toLowerCase()} plan is recorded. The store opens once the
+                    payment is verified — you do not need to do anything else.
                   </p>
                 </div>
               </div>
 
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-slate-600">Amount due</span>
-                  <span className="font-bold text-slate-900">{money(total)}</span>
+                  <span className="text-slate-600">Plan</span>
+                  <span className="font-semibold text-slate-900">{planLabel(plan)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Amount</span>
+                  <span className="font-bold text-slate-900">
+                    {formatMoney(planAmountUsd, config.pricing_currency || "USD")}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Local equivalent</span>
+                  <span className="font-semibold text-slate-900">{pricing.format(planAmountUsd)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-600">Store code</span>
@@ -133,16 +219,16 @@ export default function BillingGate({ company, canManage = true, preview = false
                 </div>
               ) : (
                 <p className="text-xs text-slate-500">
-                  Pay with your business email{company?.email ? ` (${company.email})` : ""} so we can match the
-                  payment to {storeName} — your store is unlocked once it is confirmed.
+                  Pay with your business email{company?.email ? ` (${company.email})` : ""} and quote
+                  store code {reference} so we can match the payment to {storeName}.
                 </p>
               )}
 
-              {checkoutLink && (
+              {checkoutUrl && (
                 <Button asChild className="w-full bg-blue-600 hover:bg-blue-700">
-                  <a href={checkoutLink} target="_blank" rel="noopener noreferrer">
+                  <a href={checkoutUrl} target="_blank" rel="noopener noreferrer">
                     <CreditCard className="w-4 h-4 mr-2" />
-                    Open the payment page
+                    Reopen the payment page
                   </a>
                 </Button>
               )}
@@ -156,57 +242,114 @@ export default function BillingGate({ company, canManage = true, preview = false
               <SetupWalkthrough stage={2} config={config} />
 
               <p className="text-sm text-slate-600">
-                Your store runs on a paid subscription — no free trial and no setup fee.
-                Choose how you want to be billed and your payment page opens straight away.
+                Start with a 14-day free trial, or choose a paid plan now. Paid plans are charged in
+                US dollars and your store opens once the payment is verified.
               </p>
 
-              <PlanPicker cycle={cycle} onChange={setCycle} config={config} />
+              <CurrencyPicker pricing={pricing} />
+
+              <PlanPicker plan={plan} onChange={setPlan} config={config} pricing={pricing} />
+
+              {plan !== "trial" && (
+                <div>
+                  <p className="text-xs font-semibold text-slate-900 mb-1.5">
+                    How you would like to pay
+                  </p>
+                  {gateways.length === 0 ? (
+                    <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                      No payment method is set up for {pricing.countryLabel} in {pricing.currency} yet.
+                      Switch the country or currency above, or contact us to pay another way.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {gateways.map((option) => {
+                        const active = gateway?.id === option.id;
+                        const linked = option.manual || !!gatewayLink(option, config, { reference });
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => setGatewayId(option.id)}
+                            className={`w-full flex items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors ${
+                              active
+                                ? "border-blue-600 bg-blue-50"
+                                : "border-slate-200 hover:border-slate-300 bg-white"
+                            }`}
+                          >
+                            {option.manual ? (
+                              <Landmark className="w-4 h-4 text-slate-500 flex-shrink-0" />
+                            ) : (
+                              <CreditCard className="w-4 h-4 text-slate-500 flex-shrink-0" />
+                            )}
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-xs font-semibold text-slate-900">
+                                {option.name}
+                              </span>
+                              <span className="block text-[10px] text-slate-500">{option.blurb}</span>
+                            </span>
+                            {!linked && (
+                              <span className="text-[10px] text-amber-600 flex-shrink-0">
+                                confirming offline
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="space-y-2 text-sm border-t pt-4">
                 <div className="flex justify-between">
-                  <span className="text-slate-600">{planLabel(cycle)} subscription</span>
-                  <span className="font-semibold text-slate-900">{money(planPrice)}</span>
+                  <span className="text-slate-600">{planLabel(plan)}</span>
+                  <span className="font-semibold text-slate-900">
+                    {plan === "trial"
+                      ? "Free"
+                      : `${formatMoney(planAmountUsd, config.pricing_currency || "USD")} · ${pricing.format(
+                          planAmountUsd
+                        )}`}
+                  </span>
                 </div>
                 <div className="flex justify-between border-t pt-2">
                   <span className="font-semibold text-slate-900">Due today</span>
-                  <span className="text-lg font-bold text-blue-700">{money(total)}</span>
+                  <span className="text-lg font-bold text-blue-700">
+                    {plan === "trial" ? "Nothing" : pricing.format(planAmountUsd)}
+                  </span>
                 </div>
-                {cycle === "annual" && (
-                  <p className="text-[11px] text-slate-400">
-                    One payment covers a full year — {money(Math.round(config.annual_price / 12))} per month
-                    over twelve months.
-                  </p>
-                )}
+                <p className="text-[11px] text-slate-400 flex items-start gap-1">
+                  <ShieldCheck className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                  Store code {reference}. The store opens only after the payment is verified by the
+                  provider or by our team.
+                </p>
               </div>
 
-              {request.isError && (
+              {(request.isError || startTrial.isError) && (
                 <p className="text-xs text-red-600 text-center">
-                  Could not send the request. Please try again.
+                  Could not save this step. Please try again.
                 </p>
               )}
 
               <Button
                 onClick={proceed}
-                disabled={request.isPending || !company?.id}
+                disabled={busy || !company?.id}
                 className="w-full bg-blue-600 hover:bg-blue-700 text-base py-6"
               >
-                {request.isPending ? (
-                  <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Opening checkout...</>
+                {busy ? (
+                  <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Saving…</>
+                ) : plan === "trial" ? (
+                  <><Clock className="w-5 h-5 mr-2" /> Start my 14-day free trial</>
                 ) : (
-                  <><CreditCard className="w-5 h-5 mr-2" /> Pay {money(total)} — go to checkout</>
+                  <><CreditCard className="w-5 h-5 mr-2" /> Pay {pricing.format(planAmountUsd)} — continue</>
                 )}
               </Button>
 
-              {!checkoutLink && (
+              {plan !== "trial" && !checkoutUrl && (
                 <p className="text-center text-xs text-amber-600">
-                  Online checkout is not linked yet — use the payment details below to complete activation.
+                  This payment page is still being linked — send the payment with the details above and
+                  we will activate the store.
                 </p>
               )}
-
-              <p className="text-center text-[11px] text-slate-400 flex items-center justify-center gap-1">
-                <Clock className="w-3 h-3" />
-                Store code {reference} · pay with your business email · access opens once payment is confirmed
-              </p>
             </>
           )}
 

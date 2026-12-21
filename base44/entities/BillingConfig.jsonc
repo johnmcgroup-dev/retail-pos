@@ -5,32 +5,42 @@
     "activation_fee": {
       "type": "number",
       "default": 0,
-      "description": "One-off fee charged when a store signs up"
+      "description": "One-off fee charged when a store signs up (USD)"
     },
     "first_month_price": {
       "type": "number",
-      "default": 1500,
-      "description": "Introductory price for a store's first month (\u20a61,500). Later months are charged at the monthly price."
+      "default": 0,
+      "description": "Legacy introductory month price (USD). Not sold any more."
     },
     "annual_price": {
       "type": "number",
-      "default": 125000,
-      "description": "Yearly subscription price"
+      "default": 576,
+      "description": "Annual plan total in USD \u2014 $48 x 12, covering 14 months (2 free)"
     },
     "monthly_price": {
       "type": "number",
-      "default": 13500,
-      "description": "Monthly subscription price"
+      "default": 49,
+      "description": "Monthly subscription price in USD"
+    },
+    "one_time_price": {
+      "type": "number",
+      "default": 3500,
+      "description": "Unlimited partnership one-time price in USD \u2014 unlimited products, no expiry"
     },
     "trials_enabled": {
       "type": "boolean",
-      "default": false,
-      "description": "Developer switch \u2014 off means every store must pay before it opens"
+      "default": true,
+      "description": "Offer the 14-day free trial (1 user, up to 25 products)"
     },
     "trial_days": {
       "type": "number",
-      "default": 0,
-      "description": "Days of access granted when trials are enabled"
+      "default": 14,
+      "description": "Days of access granted by the free trial"
+    },
+    "pricing_currency": {
+      "type": "string",
+      "default": "USD",
+      "description": "Currency the plan prices are set and charged in. Local amounts are shown as a conversion."
     },
     "payment_instructions": {
       "type": "string",
@@ -38,15 +48,47 @@
     },
     "checkout_url_annual": {
       "type": "string",
-      "description": "Hosted checkout page for the annual plan (Stripe Payment Link, Paystack payment page, Mainstack checkout). Tenants choosing annual are sent straight here."
+      "description": "Legacy hosted checkout page for the annual plan"
     },
     "checkout_url_monthly": {
       "type": "string",
-      "description": "Hosted checkout page for the monthly plan. Tenants choosing monthly \u2014 or adding extra months \u2014 are sent straight here."
+      "description": "Legacy hosted checkout page for the monthly plan"
     },
     "checkout_url_first_month": {
       "type": "string",
-      "description": "Hosted checkout page for the \u20a61,500 first-month plan. Tenants choosing the first month are sent straight here."
+      "description": "Legacy hosted checkout page for the first-month plan"
+    },
+    "stripe_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Offer Stripe at checkout where its currencies are supported"
+    },
+    "stripe_checkout_url": {
+      "type": "string",
+      "description": "Stripe hosted checkout page (payment link or checkout session URL)"
+    },
+    "flutterwave_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Offer Flutterwave at checkout for African countries and currencies"
+    },
+    "flutterwave_checkout_url": {
+      "type": "string",
+      "description": "Flutterwave hosted payment page"
+    },
+    "paystack_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Offer Paystack at checkout for Nigeria, Ghana, Kenya and South Africa"
+    },
+    "paystack_checkout_url": {
+      "type": "string",
+      "description": "Paystack hosted payment page"
+    },
+    "bank_transfer_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Offer manual bank transfer, confirmed by the platform owner"
     },
     "updated_by": {
       "type": "string",

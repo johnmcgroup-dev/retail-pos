@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Building2, Users, Edit, Plus, Mail, Crown, Shield, Star, Trash2, CheckCircle2, Copy } from "lucide-react";
 import { encryptTenantId } from "@/lib/tenantToken";
 import { useToast } from "@/components/ui/use-toast";
+import OrphanCompanyAudit from "@/components/admin/OrphanCompanyAudit";
 import { format } from "date-fns";
 
 const ROLE_CONFIG = {
@@ -218,6 +219,8 @@ export default function TenantManagement() {
         </CardContent></Card>
       </div>
 
+      <OrphanCompanyAudit companies={companies} users={users} />
+
       {/* Tenants list */}
       <div className="space-y-4">
         {companies.map(company => {
@@ -236,6 +239,9 @@ export default function TenantManagement() {
                         <Badge className={statusColor(company.status)}>{company.status || "trial"}</Badge>
                         <Badge variant="outline" className="text-xs capitalize">{company.type?.replace("_", " ") || "retail store"}</Badge>
                         <Badge variant="outline" className="text-xs capitalize">{company.subscription_plan || "trial"}</Badge>
+                        {company.billing_override && (
+                          <Badge className="bg-blue-100 text-blue-700 text-xs">Billing exempt</Badge>
+                        )}
                         <span className="text-xs text-slate-400">
                           Created {company.created_date ? format(new Date(company.created_date), "MMM d, yyyy") : "—"}
                         </span>

@@ -1,67 +1,86 @@
 import React from "react";
-import { Check, Sparkles } from "lucide-react";
-import { money, priceFor, annualSaving, withDefaults } from "@/lib/billing";
+import { Check, Clock, Gift, Infinity as InfinityIcon } from "lucide-react";
+import { PLANS, PLAN_ORDER, planUsd } from "@/lib/plans";
+
+const TAGS = {
+  trial: { label: "Free", icon: Clock, tone: "bg-emerald-600" },
+  annual: { label: "2 months free", icon: Gift, tone: "bg-blue-600" },
+  unlimited: { label: "No expiry", icon: InfinityIcon, tone: "bg-purple-600" },
+};
 
 /**
- * The two subscription choices on the activation screen: the monthly plan and
- * the annual plan (cheapest over a year). The old ₦1,500 first-month plan is no
- * longer offered to new stores.
+ * The four plans on the activation screen. Prices are quoted in USD and shown in
+ * the visitor's chosen currency; the full terms of the selected plan sit beneath
+ * the cards so nothing is hidden behind a tooltip.
  */
-export default function PlanPicker({ cycle, onChange, config }) {
-  const cfg = withDefaults(config);
-
-  const plans = [
-    {
-      id: "monthly",
-      name: "Monthly",
-      price: money(priceFor("monthly", cfg)),
-      period: "per month",
-      note: "Pay month by month, cancel anytime",
-      tag: null,
-    },
-    {
-      id: "annual",
-      name: "Annual",
-      price: money(priceFor("annual", cfg)),
-      period: "per year",
-      note: `Save ${money(annualSaving(cfg))} vs monthly`,
-      tag: { label: "Best value", icon: Sparkles, tone: "bg-blue-600" },
-    },
-  ];
+export default function PlanPicker({ plan, onChange, config, pricing }) {
+  const selected = PLANS[plan] || PLANS.monthly;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      {plans.map((plan) => {
-        const active = cycle === plan.id;
-        return (
-          <button
-            key={plan.id}
-            type="button"
-            onClick={() => onChange(plan.id)}
-            className={`relative rounded-xl p-4 text-left transition-all ${
-              active
-                ? "border-2 border-blue-600 bg-blue-50"
-                : "border-2 border-slate-200 hover:border-slate-400 bg-white"
-            }`}
-          >
-            {plan.tag && (
-              <span
-                className={`absolute -top-2.5 right-3 inline-flex items-center gap-1 ${plan.tag.tone} text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide`}
-              >
-                <plan.tag.icon className="w-2.5 h-2.5" />
-                {plan.tag.label}
-              </span>
-            )}
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-slate-700">{plan.name}</p>
-              {active && <Check className="w-4 h-4 text-blue-600" />}
-            </div>
-            <p className="text-2xl font-bold text-slate-900 mt-1">{plan.price}</p>
-            <p className="text-xs text-slate-500">{plan.period}</p>
-            <p className="text-xs text-slate-400 mt-1">{plan.note}</p>
-          </button>
-        );
-      })}
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {PLAN_ORDER.map((id) => {
+          const definition = PLANS[id];
+          const usd = planUsd(id, config);
+          const active = plan === id;
+          const tag = TAGS[id];
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onChange(id)}
+              className={`relative rounded-xl p-3.5 text-left transition-all ${
+                active
+                  ? "border-2 border-blue-600 bg-blue-50"
+                  : "border-2 border-slate-200 hover:border-slate-400 bg-white"
+              }`}
+            >
+              {tag && (
+                <span
+                  className={`absolute -top-2.5 right-3 inline-flex items-center gap-1 ${tag.tone} text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide`}
+                >
+                  <tag.icon className="w-2.5 h-2.5" />
+                  {tag.label}
+                </span>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-slate-700">{definition.name}</p>
+                {active && <Check className="w-4 h-4 text-blue-600 flex-shrink-0" />}
+              </div>
+              <p className="text-xl font-bold text-slate-900 mt-1">
+                {id === "trial" ? "Free" : pricing ? pricing.format(usd) : `$${usd}`}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {definition.cadence}
+                {id !== "trial" && (
+                  <span className="text-slate-400"> · ${usd} USD</span>
+                )}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-1">{definition.tagline}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <p className="text-xs font-semibold text-slate-900">{selected.name} — what you get</p>
+        <ul className="mt-1.5 space-y-0.5">
+          {selected.highlights.map((line) => (
+            <li key={line} className="text-[11px] text-slate-600 flex items-start gap-1.5">
+              <Check className="w-3 h-3 text-green-600 mt-0.5 flex-shrink-0" />
+              {line}
+            </li>
+          ))}
+        </ul>
+        <p className="text-[11px] leading-relaxed text-slate-600 mt-2">{selected.terms}</p>
+        {pricing && planUsd(plan, config) > 0 && (
+          <p className="text-[10px] text-slate-400 mt-1.5">
+            Charged in USD. {pricing.format(planUsd(plan, config))} at 1 USD ={" "}
+            {pricing.rate ? pricing.rate.toLocaleString("en", { maximumFractionDigits: 2 }) : "—"}{" "}
+            {pricing.currency} — your bank may convert at a slightly different rate.
+          </p>
+        )}
+      </div>
     </div>
   );
 }

@@ -4,9 +4,12 @@ import { base44 } from "@/api/base44Client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { BILLING_DEFAULTS, billingState, money, priceFor, activationFee, planLabel } from "@/lib/billing";
+import { BILLING_DEFAULTS, billingState, planLabel, priceFor, activationFee } from "@/lib/billing";
+import { planForCompany } from "@/lib/plans";
+import usePricing from "@/hooks/usePricing";
+import { formatMoney } from "@/lib/currency";
 import { format } from "date-fns";
-import { CalendarClock, CreditCard, Info } from "lucide-react";
+import { CalendarClock, CreditCard, Info, Sparkles } from "lucide-react";
 
 const TONES = {
   active: "bg-green-100 text-green-700",
@@ -16,9 +19,16 @@ const TONES = {
   suspended: "bg-red-100 text-red-700",
 };
 
+const UPGRADES = [
+  { id: "monthly", label: "Monthly", note: "per month" },
+  { id: "annual", label: "Annual", note: "14 months of access" },
+  { id: "unlimited", label: "Unlimited partnership", note: "one-time, no expiry" },
+];
+
 /** Owner-facing view of the store subscription. */
 export default function BillingPanel({ company }) {
   const queryClient = useQueryClient();
+  const pricing = usePricing();
   const { data: configs = [] } = useQuery({
     queryKey: ["billingConfig"],
     queryFn: () => base44.entities.BillingConfig.list(),
@@ -26,7 +36,8 @@ export default function BillingPanel({ company }) {
   const config = { ...BILLING_DEFAULTS, ...(configs[0] || {}) };
 
   const state = billingState(company);
-  const cycle = company?.billing_cycle || "annual";
+  const plan = planForCompany(company);
+  const planAmount = company?.subscription_amount ?? priceFor(plan, config);
 
   // The store's usage history starts the day it first opened the app. Tenants
   // created before this was recorded fall back to their sign-up date.
@@ -41,11 +52,12 @@ export default function BillingPanel({ company }) {
   const usageLabel = monthsUsed < 1 ? "Less than a month" : `${monthsUsed} month${monthsUsed === 1 ? "" : "s"}`;
 
   const switchPlan = useMutation({
-    mutationFn: (nextCycle) =>
+    mutationFn: (nextPlan) =>
       base44.entities.Company.update(company.id, {
-        billing_cycle: nextCycle,
-        subscription_plan: nextCycle,
-        subscription_amount: priceFor(nextCycle, config),
+        billing_cycle: nextPlan === "annual" ? "annual" : "monthly",
+        subscription_plan: nextPlan === "unlimited" ? "one_time" : nextPlan,
+        subscription_amount: priceFor(nextPlan, config),
+        payment_requested_at: new Date().toISOString(),
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["companies"] }),
   });
@@ -84,13 +96,13 @@ export default function BillingPanel({ company }) {
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
               <p className="text-slate-600">Billing plan</p>
-              <p className="font-semibold text-slate-900">{planLabel(cycle)}</p>
+              <p className="font-semibold text-slate-900">{planLabel(plan)}</p>
             </div>
             {activationFee(company, config) > 0 && (
               <div>
                 <p className="text-slate-600">Activation fee</p>
                 <p className="font-semibold text-slate-900">
-                  {money(activationFee(company, config))}{" "}
+                  {formatMoney(activationFee(company, config), config.pricing_currency || "USD")}{" "}
                   <span className={company.activation_paid ? "text-green-600" : "text-amber-600"}>
                     {company.activation_paid ? "paid" : "unpaid"}
                   </span>
@@ -98,15 +110,20 @@ export default function BillingPanel({ company }) {
               </div>
             )}
             <div>
-              <p className="text-slate-600">Cycle amount</p>
+              <p className="text-slate-600">Plan amount</p>
               <p className="font-semibold text-slate-900">
-                {money(company.subscription_amount ?? priceFor(cycle, config))}
+                {formatMoney(planAmount, config.pricing_currency || "USD")}
+                <span className="block text-xs text-slate-500">≈ {pricing.format(planAmount)}</span>
               </p>
             </div>
             <div>
-              <p className="text-slate-600">Paid through</p>
+              <p className="text-slate-600">
+                {plan === "unlimited" ? "Expires" : "Paid through"}
+              </p>
               <p className="font-semibold text-slate-900">
-                {company.next_billing_date
+                {plan === "unlimited"
+                  ? "Never"
+                  : company.next_billing_date
                   ? format(new Date(company.next_billing_date), "MMM d, yyyy")
                   : "—"}
               </p>
@@ -127,13 +144,23 @@ export default function BillingPanel({ company }) {
             </p>
           )}
 
+          {plan === "trial" && company.trial_ends_at && (
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2">
+              <CalendarClock className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+              <p className="text-xs text-amber-800">
+                Your free trial ends on {format(new Date(company.trial_ends_at), "MMM d, yyyy")}. Pick a
+                paid plan before then to keep the store open.
+              </p>
+            </div>
+          )}
+
           {company.payment_requested_at && (
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2">
               <CalendarClock className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
               <p className="text-xs text-amber-800">
-                Activation requested on{" "}
-                {format(new Date(company.payment_requested_at), "MMM d, yyyy 'at' HH:mm")} — your payment
-                is being confirmed.
+                Payment requested on{" "}
+                {format(new Date(company.payment_requested_at), "MMM d, yyyy 'at' HH:mm")} — it is
+                confirmed as soon as the payment is verified.
               </p>
             </div>
           )}
@@ -141,13 +168,19 @@ export default function BillingPanel({ company }) {
           {company.billing_override && (
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg flex items-start gap-2">
               <Info className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
-              <p className="text-xs text-blue-800">
-                Billing has been waived for this store by the platform owner.
-              </p>
+              <div>
+                <p className="text-xs font-semibold text-blue-900">
+                  Billing exemption on this account
+                </p>
+                <p className="text-xs text-blue-800 mt-0.5">
+                  The platform owner has waived subscription charges for this store. No payment is
+                  due and nothing will lock.
+                </p>
+              </div>
             </div>
           )}
 
-          {config.payment_instructions && (
+          {config.payment_instructions && !company.billing_override && (
             <div className="p-3 bg-slate-50 border rounded-lg text-xs text-slate-700 whitespace-pre-line">
               {config.payment_instructions}
             </div>
@@ -158,23 +191,27 @@ export default function BillingPanel({ company }) {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Change your plan</CardTitle>
+          <p className="text-xs text-slate-500">
+            Changing a plan records the request — the new plan starts once its payment is verified.
+          </p>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {["annual", "monthly"].map((id) => (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {UPGRADES.map((option) => (
               <Button
-                key={id}
-                variant={cycle === id ? "default" : "outline"}
+                key={option.id}
+                variant={plan === option.id ? "default" : "outline"}
                 className="h-auto py-3 flex-col items-start gap-0.5"
-                onClick={() => switchPlan.mutate(id)}
-                disabled={cycle === id || switchPlan.isPending}
+                onClick={() => switchPlan.mutate(option.id)}
+                disabled={plan === option.id || switchPlan.isPending}
               >
-                <span className="text-sm font-semibold capitalize">
-                  {id} — {money(priceFor(id, config))}
+                <span className="text-sm font-semibold flex items-center gap-1.5">
+                  {option.id === "unlimited" && <Sparkles className="w-3.5 h-3.5" />}
+                  {option.label} — {pricing.format(priceFor(option.id, config))}
                 </span>
                 <span className="text-xs opacity-70">
-                  {id === "annual" ? "per year" : "per month"}
-                  {cycle === id ? " · current plan" : ""}
+                  {option.note}
+                  {plan === option.id ? " · current plan" : ""}
                 </span>
               </Button>
             ))}

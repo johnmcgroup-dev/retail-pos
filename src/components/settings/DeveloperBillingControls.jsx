@@ -8,28 +8,30 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import DrawerSelect from "@/components/shared/DrawerSelect";
 import { BILLING_DEFAULTS, STATUS_FOR_BILLING } from "@/lib/billing";
-import { ShieldCheck } from "lucide-react";
+import { GATEWAYS } from "@/lib/gateways";
+import { CreditCard, ShieldCheck } from "lucide-react";
 
 const STATUS_OPTIONS = [
   { value: "pending_activation", label: "Awaiting activation (locked)" },
   { value: "active", label: "Active (open)" },
   { value: "past_due", label: "Payment due (locked)" },
   { value: "suspended", label: "Suspended (locked)" },
-  { value: "comped", label: "Complimentary (open, free)" },
+  { value: "comped", label: "Complimentary / exempt (open, free)" },
 ];
 
 const CYCLE_OPTIONS = [
-  { value: "annual", label: "Annual" },
+  { value: "annual", label: "Annual (14 months)" },
   { value: "monthly", label: "Monthly" },
-  { value: "first_month", label: "First month" },
+  { value: "first_month", label: "First month (legacy)" },
 ];
 
 /**
  * Developer-only billing console, shown in Company Setup → Subscription.
  *
- * The top card changes the platform-wide billing rules (activation fee, plan
- * prices, trials, payment instructions). The bottom card overrides the billing
- * state of whichever store is selected above.
+ * The first card sets plan prices, the trial and the checkout links. The second
+ * switches payment gateways on and stores each gateway's hosted payment page.
+ * The last card overrides the billing state — including a billing exemption — for
+ * whichever store is selected above.
  */
 export default function DeveloperBillingControls({ company }) {
   const queryClient = useQueryClient();
@@ -64,15 +66,23 @@ export default function DeveloperBillingControls({ company }) {
     mutationFn: () => {
       const payload = {
         activation_fee: Number(rules.activation_fee) || 0,
-        first_month_price: Number(rules.first_month_price) || 0,
         annual_price: Number(rules.annual_price) || 0,
         monthly_price: Number(rules.monthly_price) || 0,
+        one_time_price: Number(rules.one_time_price) || 0,
         trials_enabled: !!rules.trials_enabled,
         trial_days: Number(rules.trial_days) || 0,
+        pricing_currency: (rules.pricing_currency || "USD").toUpperCase(),
         payment_instructions: rules.payment_instructions || "",
         checkout_url_annual: (rules.checkout_url_annual || "").trim(),
         checkout_url_monthly: (rules.checkout_url_monthly || "").trim(),
         checkout_url_first_month: (rules.checkout_url_first_month || "").trim(),
+        stripe_enabled: !!rules.stripe_enabled,
+        stripe_checkout_url: (rules.stripe_checkout_url || "").trim(),
+        flutterwave_enabled: !!rules.flutterwave_enabled,
+        flutterwave_checkout_url: (rules.flutterwave_checkout_url || "").trim(),
+        paystack_enabled: !!rules.paystack_enabled,
+        paystack_checkout_url: (rules.paystack_checkout_url || "").trim(),
+        bank_transfer_enabled: !!rules.bank_transfer_enabled,
       };
       return storedConfig
         ? base44.entities.BillingConfig.update(storedConfig.id, payload)
@@ -112,34 +122,13 @@ export default function DeveloperBillingControls({ company }) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <ShieldCheck className="w-5 h-5 text-purple-600" />
-            Billing system (developer only)
+            Plans & prices (developer only)
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <Label className="text-sm font-semibold text-slate-700">Activation fee (₦)</Label>
-              <Input
-                type="number"
-                step="0.01"
-                className="mt-1"
-                value={rules.activation_fee}
-                onChange={(e) => setRules({ ...rules, activation_fee: e.target.value })}
-              />
-              <p className="text-xs text-slate-500 mt-1">Charged once when a store signs up</p>
-            </div>
-            <div>
-              <Label className="text-sm font-semibold text-slate-700">Annual price (₦)</Label>
-              <Input
-                type="number"
-                step="0.01"
-                className="mt-1"
-                value={rules.annual_price}
-                onChange={(e) => setRules({ ...rules, annual_price: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label className="text-sm font-semibold text-slate-700">Monthly price (₦)</Label>
+              <Label className="text-sm font-semibold text-slate-700">Monthly (USD)</Label>
               <Input
                 type="number"
                 step="0.01"
@@ -147,17 +136,40 @@ export default function DeveloperBillingControls({ company }) {
                 value={rules.monthly_price}
                 onChange={(e) => setRules({ ...rules, monthly_price: e.target.value })}
               />
+              <p className="text-xs text-slate-500 mt-1">Unlimited products, branches and users</p>
             </div>
             <div>
-              <Label className="text-sm font-semibold text-slate-700">First month price (₦)</Label>
+              <Label className="text-sm font-semibold text-slate-700">Annual total (USD)</Label>
               <Input
                 type="number"
                 step="0.01"
                 className="mt-1"
-                value={rules.first_month_price}
-                onChange={(e) => setRules({ ...rules, first_month_price: e.target.value })}
+                value={rules.annual_price}
+                onChange={(e) => setRules({ ...rules, annual_price: e.target.value })}
               />
-              <p className="text-xs text-slate-500 mt-1">Intro month before the monthly price</p>
+              <p className="text-xs text-slate-500 mt-1">$48 × 12 = $576, covering 14 months</p>
+            </div>
+            <div>
+              <Label className="text-sm font-semibold text-slate-700">Unlimited partnership (USD)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                className="mt-1"
+                value={rules.one_time_price}
+                onChange={(e) => setRules({ ...rules, one_time_price: e.target.value })}
+              />
+              <p className="text-xs text-slate-500 mt-1">One-time, no renewal, no expiry</p>
+            </div>
+            <div>
+              <Label className="text-sm font-semibold text-slate-700">Activation fee (USD)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                className="mt-1"
+                value={rules.activation_fee}
+                onChange={(e) => setRules({ ...rules, activation_fee: e.target.value })}
+              />
+              <p className="text-xs text-slate-500 mt-1">Leave at 0 for no setup fee</p>
             </div>
           </div>
 
@@ -169,7 +181,7 @@ export default function DeveloperBillingControls({ company }) {
                 checked={!!rules.trials_enabled}
                 onChange={(e) => setRules({ ...rules, trials_enabled: e.target.checked })}
               />
-              Allow free trials
+              Offer the free trial
             </label>
             <div className="flex items-center gap-2">
               <Input
@@ -181,7 +193,7 @@ export default function DeveloperBillingControls({ company }) {
               />
               <span className="text-sm text-slate-600">days</span>
             </div>
-            <p className="text-xs text-slate-500">Off by default — every store pays before it opens.</p>
+            <p className="text-xs text-slate-500">Trial: 1 user, up to 25 products.</p>
           </div>
 
           <div>
@@ -197,40 +209,77 @@ export default function DeveloperBillingControls({ company }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <Label className="text-sm font-semibold text-slate-700">Annual checkout link</Label>
+              <Label className="text-sm font-semibold text-slate-700">Pricing currency</Label>
               <Input
                 className="mt-1"
-                placeholder="https://paystack.com/pay/… or buy.stripe.com/…"
+                value={rules.pricing_currency || "USD"}
+                onChange={(e) => setRules({ ...rules, pricing_currency: e.target.value.toUpperCase() })}
+                placeholder="USD"
+              />
+              <p className="text-xs text-slate-500 mt-1">
+                Plans are charged in this currency; visitors see their own currency converted.
+              </p>
+            </div>
+            <div>
+              <Label className="text-sm font-semibold text-slate-700">Legacy annual checkout link</Label>
+              <Input
+                className="mt-1"
+                placeholder="Only used when no gateway link is set"
                 value={rules.checkout_url_annual || ""}
                 onChange={(e) => setRules({ ...rules, checkout_url_annual: e.target.value })}
               />
             </div>
-            <div>
-              <Label className="text-sm font-semibold text-slate-700">Monthly checkout link</Label>
-              <Input
-                className="mt-1"
-                placeholder="https://paystack.com/pay/… or buy.stripe.com/…"
-                value={rules.checkout_url_monthly || ""}
-                onChange={(e) => setRules({ ...rules, checkout_url_monthly: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label className="text-sm font-semibold text-slate-700">First month checkout link (₦1,500)</Label>
-              <Input
-                className="mt-1"
-                placeholder="https://paystack.shop/pay/…"
-                value={rules.checkout_url_first_month || ""}
-                onChange={(e) => setRules({ ...rules, checkout_url_first_month: e.target.value })}
-              />
-            </div>
-            <p className="text-xs text-slate-500 sm:col-span-2">
-              Paste the hosted payment page for each plan — a tenant who selects a plan is sent straight
-              to it with their store reference attached.
-            </p>
           </div>
 
           <Button onClick={() => saveRules.mutate()} disabled={saveRules.isPending}>
-            {saveRules.isPending ? "Saving..." : "Save billing rules"}
+            {saveRules.isPending ? "Saving..." : "Save plan rules"}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="border-purple-200">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <CreditCard className="w-5 h-5 text-purple-600" />
+            Payment gateways
+          </CardTitle>
+          <p className="text-xs text-slate-500">
+            Checkout offers only the gateways that are on and support the customer's country and
+            currency. Payments are verified before a subscription status changes.
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {GATEWAYS.map((gateway) => (
+            <div key={gateway.id} className="rounded-lg border border-slate-200 p-3 space-y-2">
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="w-4 h-4 mt-0.5 accent-purple-600"
+                  checked={!!rules[gateway.enabledKey]}
+                  onChange={(e) => setRules({ ...rules, [gateway.enabledKey]: e.target.checked })}
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-slate-900">{gateway.name}</span>
+                  <span className="block text-xs text-slate-500">{gateway.blurb}</span>
+                </span>
+              </label>
+              {gateway.linkKey && (
+                <Input
+                  className="text-xs"
+                  placeholder={`${gateway.name} hosted checkout URL`}
+                  value={rules[gateway.linkKey] || ""}
+                  onChange={(e) => setRules({ ...rules, [gateway.linkKey]: e.target.value })}
+                  disabled={!rules[gateway.enabledKey]}
+                />
+              )}
+            </div>
+          ))}
+          <p className="text-xs text-slate-500">
+            Leave a gateway's link empty to take that payment offline — the tenant then sees your
+            payment instructions and the request waits for your confirmation.
+          </p>
+          <Button onClick={() => saveRules.mutate()} disabled={saveRules.isPending}>
+            {saveRules.isPending ? "Saving..." : "Save gateway settings"}
           </Button>
         </CardContent>
       </Card>
@@ -265,7 +314,7 @@ export default function DeveloperBillingControls({ company }) {
                 />
               </div>
               <div>
-                <Label className="text-sm font-semibold text-slate-700">Activation fee for this store (₦)</Label>
+                <Label className="text-sm font-semibold text-slate-700">Activation fee for this store (USD)</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -275,7 +324,7 @@ export default function DeveloperBillingControls({ company }) {
                 />
               </div>
               <div>
-                <Label className="text-sm font-semibold text-slate-700">Amount charged per cycle (₦)</Label>
+                <Label className="text-sm font-semibold text-slate-700">Amount charged per cycle (USD)</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -293,7 +342,9 @@ export default function DeveloperBillingControls({ company }) {
                   value={billing.next_billing_date}
                   onChange={(e) => set("next_billing_date")(e.target.value)}
                 />
-                <p className="text-xs text-slate-500 mt-1">The store locks after this date until renewed</p>
+                <p className="text-xs text-slate-500 mt-1">
+                  The store locks after this date until renewed (ignored for exemptions)
+                </p>
               </div>
               <div className="flex flex-col gap-2 justify-center">
                 <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
@@ -312,7 +363,7 @@ export default function DeveloperBillingControls({ company }) {
                     checked={billing.billing_override}
                     onChange={(e) => set("billing_override")(e.target.checked)}
                   />
-                  Waive billing for this store
+                  Billing exemption for this store
                 </label>
               </div>
             </div>
@@ -321,11 +372,14 @@ export default function DeveloperBillingControls({ company }) {
               <Label className="text-sm font-semibold text-slate-700">Billing notes</Label>
               <Textarea
                 className="mt-1"
-                rows={2}
-                placeholder="Payment dates, agreed discounts, who confirmed it..."
+                rows={3}
+                placeholder="Who approved the exemption, payment dates, agreed discounts..."
                 value={billing.billing_notes}
                 onChange={(e) => set("billing_notes")(e.target.value)}
               />
+              <p className="text-xs text-slate-500 mt-1">
+                Notes are kept on the company record and show on the tenant's own subscription page.
+              </p>
             </div>
 
             <Button
