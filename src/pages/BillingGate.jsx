@@ -305,7 +305,7 @@ export default function BillingGate({ company, canManage = true, preview = false
                   <span className="text-slate-600">{planLabel(plan)}</span>
                   <span className="font-semibold text-slate-900">
                     {plan === "trial"
-                      ? "Free"
+                      ? `Free · 14 days · no card required (${pricing.currency})`
                       : `${formatMoney(planAmountUsd, config.pricing_currency || "USD")} · ${pricing.format(
                           planAmountUsd
                         )}`}
@@ -314,7 +314,7 @@ export default function BillingGate({ company, canManage = true, preview = false
                 <div className="flex justify-between border-t pt-2">
                   <span className="font-semibold text-slate-900">Due today</span>
                   <span className="text-lg font-bold text-blue-700">
-                    {plan === "trial" ? "Nothing" : pricing.format(planAmountUsd)}
+                    {plan === "trial" ? "Nothing — no card required" : pricing.format(planAmountUsd)}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-400 flex items-start gap-1">

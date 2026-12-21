@@ -1,0 +1,113 @@
+{
+  "name": "PublicPromotion",
+  "type": "object",
+  "properties": {
+    "ad_id": {
+      "type": "string",
+      "description": "The approved ProductAd this promotion was published from"
+    },
+    "company_id": {
+      "type": "string"
+    },
+    "company_name": {
+      "type": "string"
+    },
+    "store_slug": {
+      "type": "string",
+      "description": "Public shop link for the tenant"
+    },
+    "store_phone": {
+      "type": "string"
+    },
+    "currency": {
+      "type": "string",
+      "default": "NGN"
+    },
+    "product_id": {
+      "type": "string"
+    },
+    "product_name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "image_url": {
+      "type": "string"
+    },
+    "headline": {
+      "type": "string",
+      "description": "Short selling line from the tenant"
+    },
+    "price": {
+      "type": "number",
+      "description": "Product selling price at the time of approval"
+    },
+    "placement": {
+      "type": "string",
+      "default": "storefront_featured"
+    },
+    "starts_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "ends_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "required": [
+    "company_id",
+    "product_name",
+    "price"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "super_admin"
+          }
+        }
+      ]
+    }
+  }
+}

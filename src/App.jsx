@@ -21,6 +21,7 @@ import DeveloperOnlyRoute from '@/components/shared/DeveloperOnlyRoute';
 import PageTransition from "@/components/shared/PageTransition";
 import Landing from '@/pages/Landing';
 import Storefront from '@/pages/Storefront';
+import PublicMarket from '@/pages/PublicMarket';
 import VendorDashboard from '@/pages/VendorDashboard';
 import TenantManagement from '@/pages/TenantManagement';
 import StaffSales from '@/pages/StaffSales';
@@ -229,11 +230,14 @@ const AuthenticatedApp = () => {
     } else if (authError.type === 'auth_required') {
       // A tenant's public shop page is open to anyone with the link; every other
       // route shows the landing page instead of immediately redirecting.
-      const isPublicStore = window.location.pathname.startsWith('/store/');
+      const isPublicStore =
+        window.location.pathname.startsWith('/store/') ||
+        window.location.pathname.startsWith('/shop');
       if (isPublicStore) {
         return (
           <Routes>
             <Route path="/store/:slug" element={<Storefront />} />
+            <Route path="/shop" element={<PublicMarket />} />
             <Route path="*" element={<Landing />} />
           </Routes>
         );
@@ -280,8 +284,9 @@ const AuthenticatedApp = () => {
     <RoleGuard user={user}>
       <PageTransition location={location}>
       <Routes location={location}>
-        {/* Public storefront — no auth required, no layout */}
+        {/* Public storefront + marketplace — no auth required, no layout */}
         <Route path="/store/:slug" element={<Storefront />} />
+        <Route path="/shop" element={<PublicMarket />} />
         {/* Landing page — unauthenticated entry point, no layout */}
         <Route path="/" element={<Landing />} />
         <Route path="/StaffSales" element={<LayoutWrapper currentPageName="StaffSales"><StaffSales /></LayoutWrapper>} />

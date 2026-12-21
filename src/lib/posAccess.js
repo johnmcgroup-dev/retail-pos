@@ -112,7 +112,7 @@ export function canAccessPath(user, pathname) {
   if (!allowed) return true;
 
   const path = String(pathname || "/").split("?")[0].replace(/\/+$/, "") || "/";
-  // Public storefront pages are not part of the matrix.
-  if (path === "/" || path.startsWith("/store")) return true;
+  // Public storefront and marketplace pages are not part of the matrix.
+  if (path === "/" || path.startsWith("/store") || path === "/shop") return true;
   return allowed.includes(path);
 }

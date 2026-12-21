@@ -1,8 +1,10 @@
 import React, { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import DeliveryDialog from "@/components/logistics/DeliveryDialog";
+import DeliveryRatesCard from "@/components/logistics/DeliveryRatesCard";
+import DeliveryTracker from "@/components/logistics/DeliveryTracker";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/components/utils";
@@ -27,6 +29,8 @@ export default function Logistics() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("open");
+  const [savingRate, setSavingRate] = useState(false);
+  const queryClient = useQueryClient();
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["deliveries"],
@@ -50,6 +54,33 @@ export default function Logistics() {
   const currency = company?.currency || "NGN";
   const showSymbol = company?.show_currency_symbol !== false;
   const deliveries = data?.deliveries || [];
+
+  const { data: rates = [] } = useQuery({
+    queryKey: ["delivery-rates", company?.id],
+    queryFn: async () => {
+      const page = await base44.entities.DeliveryRate.filter(
+        { company_id: company.id },
+        { sort: "created_date", limit: 50 }
+      );
+      return page.items || [];
+    },
+    enabled: !!company?.id,
+  });
+
+  const saveRate = async (values) => {
+    setSavingRate(true);
+    try {
+      await base44.entities.DeliveryRate.create({ company_id: company.id, ...values, is_active: true });
+      queryClient.invalidateQueries({ queryKey: ["delivery-rates"] });
+    } finally {
+      setSavingRate(false);
+    }
+  };
+
+  const deleteRate = async (rate) => {
+    await base44.entities.DeliveryRate.delete(rate.id);
+    queryClient.invalidateQueries({ queryKey: ["delivery-rates"] });
+  };
 
   const open = deliveries.filter((d) => !["delivered", "cancelled"].includes(d.status));
   const inTransit = deliveries.filter((d) => d.status === "in_transit");
@@ -77,6 +108,7 @@ export default function Logistics() {
         delivery_address: values.delivery_address.trim(),
         item_summary: values.item_summary.trim(),
         fare: values.fare,
+        rate_name: values.rate_name || "",
         payment_method: values.payment_method,
         payment_status: "unpaid",
         status: values.status,
@@ -98,9 +130,12 @@ export default function Logistics() {
   const advance = async (delivery) => {
     const next = NEXT_STATUS[delivery.status];
     if (!next) return;
+    const now = new Date().toISOString();
     await base44.entities.Delivery.update(delivery.id, {
       status: next.status,
-      ...(next.status === "delivered" ? { delivered_at: new Date().toISOString() } : {}),
+      ...(next.status === "assigned" ? { assigned_at: now } : {}),
+      ...(next.status === "in_transit" ? { in_transit_at: now } : {}),
+      ...(next.status === "delivered" ? { delivered_at: now } : {}),
     });
     refetch();
   };
@@ -192,6 +227,17 @@ export default function Logistics() {
         ))}
       </div>
 
+      {company && (
+        <DeliveryRatesCard
+          rates={rates}
+          currency={currency}
+          showSymbol={showSymbol}
+          onSave={saveRate}
+          onDelete={deleteRate}
+          saving={savingRate}
+        />
+      )}
+
       {visible.length === 0 ? (
         <p className="rounded-2xl border border-slate-200 bg-white p-6 text-xs md:text-sm text-slate-500">
           No deliveries here yet.
@@ -231,6 +277,8 @@ export default function Logistics() {
                 </div>
               </div>
 
+              <DeliveryTracker delivery={delivery} />
+
               {!["delivered", "cancelled"].includes(delivery.status) && (
                 <div className="flex flex-wrap gap-2 mt-3">
                   {NEXT_STATUS[delivery.status] && (
@@ -263,6 +311,7 @@ export default function Logistics() {
           onSave={createDelivery}
           saving={saving}
           error={error}
+          rates={rates}
         />
       )}
     </div>

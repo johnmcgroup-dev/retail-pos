@@ -42,6 +42,37 @@ export default function FeaturedAds() {
     .filter((ad) => ad.status === "pending")
     .reduce((sum, ad) => sum + (Number(ad.price) || 0), 0);
 
+  // An approved ad is published to the public marketplace as a promotion that
+  // only carries shopper-facing fields — the tenant's payment reference and
+  // internal notes never leave this screen.
+  const publishPromotion = async (ad, starts, ends) => {
+    const [products, companies] = await Promise.all([
+      ad.product_id ? base44.entities.Product.filter({ id: ad.product_id }) : Promise.resolve([]),
+      base44.entities.Company.filter({ id: ad.company_id }),
+    ]);
+    const product = products[0];
+    const company = companies[0];
+
+    await base44.entities.PublicPromotion.create({
+      ad_id: ad.id,
+      company_id: ad.company_id,
+      company_name: company?.store_name || company?.name || ad.company_name || "Store",
+      store_slug: company?.store_slug || "",
+      store_phone: company?.phone || "",
+      currency: company?.currency || "NGN",
+      product_id: ad.product_id,
+      product_name: ad.product_name,
+      description: product?.description || "",
+      image_url: ad.image_url || product?.image_url || "",
+      headline: ad.headline || "",
+      price: Number(product?.selling_price) || 0,
+      placement: ad.placement,
+      starts_on: format(starts, "yyyy-MM-dd"),
+      ends_on: format(ends, "yyyy-MM-dd"),
+      is_active: true,
+    });
+  };
+
   const review = async (ad, status) => {
     const starts = status === "approved" ? new Date() : null;
     const ends = new Date();
@@ -57,6 +88,7 @@ export default function FeaturedAds() {
           }
         : {}),
     });
+    if (status === "approved") await publishPromotion(ad, starts, ends);
     refetch();
   };
 

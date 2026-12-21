@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import DrawerSelect from "@/components/shared/DrawerSelect";
 import { useToast } from "@/components/ui/use-toast";
 import { useBranch } from "@/lib/BranchContext";
-import { ArrowRight, ArrowLeftRight, Loader2, Package, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowRight, ArrowLeftRight, Loader2, Package, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
 
 // Stock only ever moves between two different branches of the same company: the
 // source must hold enough stock and the destination is topped up in the same step.
@@ -32,6 +32,8 @@ export default function StockTransfers() {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [check, setCheck] = useState(null);
+  const [checking, setChecking] = useState(false);
 
   const { data: me } = useQuery({ queryKey: ["me"], queryFn: () => base44.auth.me() });
   const { data: sourceStock = [], isLoading: loadingStock } = useQuery({
@@ -103,6 +105,7 @@ export default function StockTransfers() {
 
   const addLine = (row) => {
     setError("");
+    setCheck(null);
     setLines((current) => {
       const existing = current.find((line) => line.product_id === row.product_id);
       if (existing) return current;
@@ -120,12 +123,53 @@ export default function StockTransfers() {
   };
 
   const setQuantity = (productId, value) => {
+    setCheck(null);
     setLines((current) =>
       current.map((line) => (line.product_id === productId ? { ...line, quantity: value } : line))
     );
   };
 
-  const removeLine = (productId) => setLines((current) => current.filter((l) => l.product_id !== productId));
+  const removeLine = (productId) => {
+    setCheck(null);
+    setLines((current) => current.filter((l) => l.product_id !== productId));
+  };
+
+  // Validation step: re-read the source branch right before the move and prove
+  // every line can be covered. Nothing leaves the shelf until this passes.
+  const validateStock = async () => {
+    setError("");
+    setCheck(null);
+    if (!fromBranch || !toBranch) {
+      return setError("Choose the branch sending stock and the branch receiving it.");
+    }
+    const valid = lines.filter((line) => Number(line.quantity) > 0);
+    if (!valid.length) return setError("Add at least one product to transfer.");
+
+    setChecking(true);
+    try {
+      const page = await base44.entities.Inventory.filter({ branch_id: fromBranch.id }, "-created_date", 400);
+      const fresh = page.items || (Array.isArray(page) ? page : []);
+      const results = valid.map((line) => {
+        const available = fresh
+          .filter((row) => row.product_id === line.product_id)
+          .reduce((sum, row) => sum + (row.quantity || 0), 0);
+        return {
+          product_id: line.product_id,
+          product_name: line.product_name,
+          requested: Number(line.quantity),
+          available,
+          ok: available >= Number(line.quantity),
+        };
+      });
+      const ok = results.every((row) => row.ok);
+      setCheck({ ok, results });
+      if (!ok) setError("The source branch does not have enough stock for every item below.");
+    } catch (err) {
+      setError(err.message || "The stock check could not be completed.");
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const completeTransfer = async () => {
     setError("");
@@ -134,6 +178,9 @@ export default function StockTransfers() {
     if (fromBranch.company_id !== toBranch.company_id) return setError("Stock can only move between branches of the same company.");
     const valid = lines.filter((line) => Number(line.quantity) > 0);
     if (!valid.length) return setError("Add at least one product to transfer.");
+    if (!check?.ok) {
+      return setError("Run the stock check first — it confirms the source branch has enough stock.");
+    }
 
     setSaving(true);
     try {
@@ -253,6 +300,7 @@ export default function StockTransfers() {
       ]);
       setLines([]);
       setNotes("");
+      setCheck(null);
       toast({ title: "Stock transferred", description: `${fromBranch.name} → ${toBranch.name}` });
     } catch (err) {
       setError(err.message || "The transfer could not be completed.");
@@ -282,6 +330,7 @@ export default function StockTransfers() {
                   onValueChange={(value) => {
                     setFromBranchId(value);
                     setLines([]);
+                    setCheck(null);
                     if (value === toBranchId) setToBranchId("");
                   }}
                   options={allowedBranches.map((b) => ({ value: b.id, label: b.name }))}
@@ -355,7 +404,14 @@ export default function StockTransfers() {
                   <div key={line.product_id} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2">
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-slate-900 truncate">{line.product_name}</p>
-                      <p className="text-[11px] text-slate-400">{line.available} available</p>
+                      <p
+                        className={`text-[11px] ${
+                          Number(line.quantity) > line.available ? "text-red-600 font-semibold" : "text-slate-400"
+                        }`}
+                      >
+                        {line.available} available
+                        {Number(line.quantity) > line.available ? " — too many" : ""}
+                      </p>
                     </div>
                     <Input
                       type="number"
@@ -378,14 +434,52 @@ export default function StockTransfers() {
               <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Optional" className="mt-1" />
             </div>
 
+            {check && (
+              <div
+                className={`rounded-lg border px-3 py-2 text-xs ${
+                  check.ok
+                    ? "bg-green-50 border-green-200 text-green-800"
+                    : "bg-amber-50 border-amber-200 text-amber-900"
+                }`}
+              >
+                <p className="font-semibold">
+                  {check.ok ? "Stock check passed" : "Not enough stock"} · {check.results.length} item
+                  {check.results.length === 1 ? "" : "s"} checked
+                </p>
+                <div className="mt-1.5 space-y-0.5">
+                  {check.results.map((row) => (
+                    <p key={row.product_id} className={row.ok ? "" : "font-semibold"}>
+                      {row.ok ? "✓" : "✕"} {row.product_name}: {row.available} available, {row.requested}{" "}
+                      requested
+                    </p>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {error && (
               <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">{error}</div>
             )}
 
-            <Button onClick={completeTransfer} disabled={saving} className="w-full gap-2">
+            <Button
+              variant="outline"
+              onClick={validateStock}
+              disabled={checking || saving || !lines.length}
+              className="w-full gap-2"
+            >
+              {checking ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+              {checking ? "Checking stock…" : "Check stock availability"}
+            </Button>
+
+            <Button onClick={completeTransfer} disabled={saving || !check?.ok} className="w-full gap-2">
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
               Complete transfer
             </Button>
+            {!check?.ok && (
+              <p className="text-[11px] text-slate-500 text-center">
+                Run the stock check to unlock the transfer.
+              </p>
+            )}
           </CardContent>
         </Card>
 

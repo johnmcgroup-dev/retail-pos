@@ -20,13 +20,14 @@ const EMPTY = {
   item_summary: "",
   fare: "",
   payment_method: "cash",
+  rate_name: "",
   rider_name: "",
   rider_phone: "",
   scheduled_date: format(new Date(), "yyyy-MM-dd"),
   notes: "",
 };
 
-export default function DeliveryDialog({ open, onClose, onSave, saving, error }) {
+export default function DeliveryDialog({ open, onClose, onSave, saving, error, rates = [] }) {
   const [form, setForm] = useState(EMPTY);
 
   useEffect(() => {
@@ -101,6 +102,32 @@ export default function DeliveryDialog({ open, onClose, onSave, saving, error })
               placeholder="e.g. 2 cartons of noodles"
             />
           </div>
+
+          {rates.length > 0 && (
+            <div>
+              <Label htmlFor="dl-rate">Delivery rate</Label>
+              <select
+                id="dl-rate"
+                value={form.rate_name}
+                onChange={(e) => {
+                  const rate = rates.find((r) => r.name === e.target.value);
+                  setForm((prev) => ({
+                    ...prev,
+                    rate_name: e.target.value,
+                    fare: rate ? String(rate.fee) : prev.fare,
+                  }));
+                }}
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="">Enter the fare myself</option>
+                {rates.map((rate) => (
+                  <option key={rate.id} value={rate.name}>
+                    {rate.name} — {rate.fee}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

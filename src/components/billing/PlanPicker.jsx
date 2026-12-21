@@ -1,9 +1,9 @@
 import React from "react";
-import { Check, Clock, Gift, Infinity as InfinityIcon } from "lucide-react";
+import { Check, CreditCard, Gift, Infinity as InfinityIcon } from "lucide-react";
 import { PLANS, PLAN_ORDER, planUsd } from "@/lib/plans";
 
 const TAGS = {
-  trial: { label: "Free", icon: Clock, tone: "bg-emerald-600" },
+  trial: { label: "No card required", icon: CreditCard, tone: "bg-emerald-600" },
   annual: { label: "2 months free", icon: Gift, tone: "bg-blue-600" },
   unlimited: { label: "No expiry", icon: InfinityIcon, tone: "bg-purple-600" },
 };
@@ -18,6 +18,13 @@ export default function PlanPicker({ plan, onChange, config, pricing }) {
 
   return (
     <div className="space-y-3">
+      {pricing && (
+        <p className="text-[11px] text-slate-500">
+          Prices shown in{" "}
+          <span className="font-semibold text-slate-800">{pricing.currency}</span> for{" "}
+          {pricing.countryLabel} · charged in {config?.pricing_currency || "USD"}
+        </p>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {PLAN_ORDER.map((id) => {
           const definition = PLANS[id];
@@ -52,7 +59,9 @@ export default function PlanPicker({ plan, onChange, config, pricing }) {
               </p>
               <p className="text-[11px] text-slate-500">
                 {definition.cadence}
-                {id !== "trial" && (
+                {id === "trial" ? (
+                  <span className="text-emerald-700 font-semibold"> · no card required</span>
+                ) : (
                   <span className="text-slate-400"> · ${usd} USD</span>
                 )}
               </p>

@@ -1,26 +1,36 @@
 import React, { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { ShoppingCart, Store, Users, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
+import LandingHero from "@/components/landing/LandingHero";
+import LandingFeatures from "@/components/landing/LandingFeatures";
+import PricingGrid from "@/components/billing/PricingGrid";
+import CurrencyPicker from "@/components/billing/CurrencyPicker";
 import usePricing from "@/hooks/usePricing";
+import { BILLING_DEFAULTS } from "@/lib/billing";
+import { ArrowRight, CheckCircle2, CreditCard, Loader2, Users } from "lucide-react";
 
 /**
- * Landing page — smart entry point that routes users based on their context:
- *  1. Already authenticated → redirect to /Dashboard
- *  2. Has `?invite=1` or `?ref=...` query param  → "You've been invited" message + login
- *  3. No params → choice: "Start new business" (register) or "Login to existing account"
+ * Welcome page — routes users by context:
+ *  1. Already authenticated → /Dashboard
+ *  2. Invite params (?invite=, ?ref=, ?tid=, ?inv=) → "You've been invited" + login
+ *  3. Everyone else → the sales page: video, what the app does, and the plans
  */
 export default function Landing() {
   const pricing = usePricing();
   const [checking, setChecking] = useState(true);
-  const [mode, setMode] = useState(null); // "invited" | "new" | "returning" | null
+  const [mode, setMode] = useState(null); // "invited" | null
 
   const urlParams = new URLSearchParams(window.location.search);
-  const isInvited = urlParams.has("invite") || urlParams.has("ref") || urlParams.has("token") || urlParams.has("tid") || urlParams.has("inv");
-  const tid = urlParams.get("tid");
+  const isInvited =
+    urlParams.has("invite") ||
+    urlParams.has("ref") ||
+    urlParams.has("token") ||
+    urlParams.has("tid") ||
+    urlParams.has("inv");
   const hasClaim = urlParams.has("tid") || urlParams.has("inv");
 
-  // Build the post-login redirect preserving the invite token (?inv= encrypted or ?tid=) so the claim hook fires after login
+  // Preserve the invite token so the claim hook fires after login
   const dashboardUrl = `${window.location.origin}/Dashboard${window.location.search}`;
 
   useEffect(() => {
@@ -28,7 +38,6 @@ export default function Landing() {
       try {
         const authenticated = await base44.auth.isAuthenticated();
         if (authenticated) {
-          // Already logged in — go straight to dashboard (tid claim will fire there)
           window.location.href = dashboardUrl;
           return;
         }
@@ -38,6 +47,12 @@ export default function Landing() {
     };
     check();
   }, []);
+
+  const { data: configs = [] } = useQuery({
+    queryKey: ["billingConfig"],
+    queryFn: () => base44.entities.BillingConfig.list(),
+  });
+  const config = { ...BILLING_DEFAULTS, ...(configs[0] || {}) };
 
   const handleLogin = () => base44.auth.redirectToLogin(dashboardUrl);
   const handleRegister = () => base44.auth.redirectToLogin(window.location.origin + "/Dashboard");
@@ -50,7 +65,6 @@ export default function Landing() {
     );
   }
 
-  // Invited user view
   if (mode === "invited") {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
@@ -65,7 +79,9 @@ export default function Landing() {
           <div className="bg-white rounded-2xl shadow-xl p-6 space-y-3">
             <div className="flex items-center gap-3 text-left p-3 bg-green-50 rounded-lg border border-green-100">
               <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0" />
-              <span className="text-sm text-slate-700">You'll automatically join your team's workspace — no setup needed</span>
+              <span className="text-sm text-slate-700">
+                You'll automatically join your team's workspace — no setup needed
+              </span>
             </div>
             {hasClaim && (
               <div className="flex items-center gap-3 text-left p-3 bg-blue-50 rounded-lg border border-blue-100">
@@ -80,69 +96,76 @@ export default function Landing() {
               Sign In to Get Started <ArrowRight className="w-4 h-4 ml-2" />
             </Button>
           </div>
-          <p className="text-xs text-slate-400 mt-4">
-            New user? You'll create a password on first sign-in.
-          </p>
+          <p className="text-xs text-slate-400 mt-4">New user? You'll create a password on first sign-in.</p>
         </div>
       </div>
     );
   }
 
-  // Default: choose between new business or existing account
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-900 flex flex-col items-center justify-center p-4">
-      {/* Logo */}
-      <div className="text-center mb-10">
-        <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-2xl shadow-2xl mb-4">
-          <div className="relative">
-            <span className="text-yellow-300 font-extrabold text-xl">J</span>
-            <span className="text-white font-bold text-sm">mt</span>
-          </div>
-        </div>
-        <h1 className="text-3xl font-extrabold text-white">My Retailer Pro</h1>
-        <p className="text-blue-200 mt-1 text-sm">Smart POS for modern businesses</p>
-      </div>
+    <div className="min-h-screen bg-slate-50">
+      <LandingHero onStart={handleRegister} onSignIn={handleLogin} pricing={pricing} />
 
-      <div className="w-full max-w-sm space-y-4">
-        {/* New Business */}
-        <button
-          onClick={handleRegister}
-          className="w-full group bg-white/10 hover:bg-white/20 backdrop-blur border border-white/20 rounded-2xl p-5 text-left transition-all duration-200 hover:scale-[1.02] active:scale-100"
-        >
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl flex items-center justify-center shrink-0">
-              <Store className="w-6 h-6 text-white" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-bold text-white text-base">Start a New Business</p>
-              <p className="text-blue-200 text-xs mt-0.5">
-                14-day free trial, then {pricing.format(49)}/month ({pricing.currency}). Annual plan
-                adds 2 months free.
+      <LandingFeatures />
+
+      {/* Plans */}
+      <section className="bg-slate-100/70 border-y border-slate-200">
+        <div className="max-w-6xl mx-auto px-4 py-12 md:py-16">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl md:text-3xl font-bold text-slate-900">
+                Simple plans, no surprises
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Start with 14 days free — <span className="font-semibold text-green-700">no card required</span>.
+                After that, one flat price for unlimited products, branches and users.
               </p>
             </div>
-            <ArrowRight className="w-5 h-5 text-blue-300 group-hover:translate-x-1 transition-transform" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-slate-700">
+              <CreditCard className="w-3.5 h-3.5 text-blue-600" />
+              Prices shown in {pricing.currency} · {pricing.countryLabel}
+            </span>
           </div>
-        </button>
 
-        {/* Existing / Invited */}
-        <button
-          onClick={handleLogin}
-          className="w-full group bg-white/10 hover:bg-white/20 backdrop-blur border border-white/20 rounded-2xl p-5 text-left transition-all duration-200 hover:scale-[1.02] active:scale-100"
-        >
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shrink-0">
-              <ShoppingCart className="w-6 h-6 text-white" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-bold text-white text-base">Sign In</p>
-              <p className="text-blue-200 text-xs mt-0.5">Existing account or invited by your manager</p>
-            </div>
-            <ArrowRight className="w-5 h-5 text-blue-300 group-hover:translate-x-1 transition-transform" />
+          <div className="mt-6">
+            <CurrencyPicker pricing={pricing} className="max-w-md" />
           </div>
-        </button>
-      </div>
 
-      <p className="text-blue-300/60 text-xs mt-10">by JmtSolution · Powered by My Retailer Pro</p>
+          <div className="mt-4">
+            <PricingGrid config={config} pricing={pricing} />
+          </div>
+
+          <div className="mt-6 flex flex-col sm:flex-row items-center gap-3">
+            <Button onClick={handleRegister} size="lg" className="bg-green-600 hover:bg-green-700 font-bold gap-2">
+              Start my 14-day free trial
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+            <p className="text-xs text-slate-500">
+              No card needed to start · cancel anytime · billed in {config.pricing_currency || "USD"}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <footer className="bg-slate-900 text-slate-400">
+        <div className="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="text-center sm:text-left">
+            <p className="text-sm font-bold text-white">My Retailer Pro</p>
+            <p className="text-[11px] mt-0.5">by JmtSolution · Smart POS for modern businesses</p>
+          </div>
+          <div className="flex items-center gap-4 text-[11px]">
+            <a href="/shop" className="hover:text-white font-semibold">
+              Shop deals
+            </a>
+            <button onClick={handleLogin} className="hover:text-white font-semibold">
+              Sign in
+            </button>
+            <button onClick={handleRegister} className="hover:text-white font-semibold">
+              Start free
+            </button>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
