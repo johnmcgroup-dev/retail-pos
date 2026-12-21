@@ -5,11 +5,12 @@ import { base44 } from "@/api/base44Client";
 import DeliveryDialog from "@/components/logistics/DeliveryDialog";
 import DeliveryRatesCard from "@/components/logistics/DeliveryRatesCard";
 import DeliveryTracker from "@/components/logistics/DeliveryTracker";
+import ShippingLabelDialog from "@/components/logistics/ShippingLabelDialog";
 import { setDeliveryStatus } from "@/lib/deliveryStatus";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/components/utils";
-import { Bike, CircleDollarSign, PackageCheck, Plus, Truck } from "lucide-react";
+import { Bike, CircleDollarSign, PackageCheck, Plus, Printer, Truck } from "lucide-react";
 
 const STATUS_STYLES = {
   pending: "bg-amber-100 text-amber-800 border-amber-200",
@@ -21,6 +22,7 @@ const STATUS_STYLES = {
 
 export default function Logistics() {
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [labelFor, setLabelFor] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("open");
@@ -269,9 +271,14 @@ export default function Logistics() {
 
               <DeliveryTracker delivery={delivery} />
 
-              {!["delivered", "cancelled"].includes(delivery.status) && (
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {delivery.status !== "in_transit" && (
+              <div className="flex flex-wrap gap-2 mt-3">
+                <Button size="sm" variant="outline" onClick={() => setLabelFor(delivery)}>
+                  <Printer className="w-3.5 h-3.5 mr-1.5" />
+                  Print label
+                </Button>
+                {!["delivered", "cancelled"].includes(delivery.status) && (
+                  <>
+                    {delivery.status !== "in_transit" && (
                     <Button
                       size="sm"
                       onClick={() => updateStatus(delivery, "in_transit")}
@@ -292,20 +299,28 @@ export default function Logistics() {
                   <Button size="sm" variant="outline" onClick={() => togglePaid(delivery)}>
                     {delivery.payment_status === "paid" ? "Mark unpaid" : "Mark fare paid"}
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => cancel(delivery)}
-                    className="text-red-600 hover:bg-red-50"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => cancel(delivery)}
+                      className="text-red-600 hover:bg-red-50"
+                    >
+                      Cancel
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
           ))}
         </div>
       )}
+
+      <ShippingLabelDialog
+        open={!!labelFor}
+        onClose={() => setLabelFor(null)}
+        delivery={labelFor}
+        company={company}
+      />
 
       {company && (
         <DeliveryDialog

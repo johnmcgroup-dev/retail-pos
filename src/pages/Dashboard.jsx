@@ -19,7 +19,7 @@ import { format, startOfMonth } from "date-fns";
 import OfflineIndicator from "../components/shared/OfflineIndicator";
 import StaffSalesWidget from "../components/dashboard/StaffSalesWidget";
 import LowStockAlerts from "../components/dashboard/LowStockAlerts";
-import DailySalesTrendCard from "../components/dashboard/DailySalesTrendCard";
+import DailySalesBarsCard from "../components/dashboard/DailySalesBarsCard";
 import SubscriptionTrendsSection from "../components/dashboard/SubscriptionTrendsSection";
 import DeliveryUpdatesCard from "../components/logistics/DeliveryUpdatesCard";
 import ClickableCard from "../components/details/ClickableCard";
@@ -347,7 +347,7 @@ export default function Dashboard() {
       />
 
       {/* Daily sales trend */}
-      <DailySalesTrendCard
+      <DailySalesBarsCard
         sales={sales}
         currency={currency}
         showSymbol={showSymbol}
