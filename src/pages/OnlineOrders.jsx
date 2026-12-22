@@ -92,10 +92,25 @@ export default function OnlineOrders() {
       });
 
       // Update order status
-      return base44.entities.OnlineOrder.update(order.id, {
+      const updated = await base44.entities.OnlineOrder.update(order.id, {
         order_status: 'processing',
         fulfillment_status: 'unfulfilled'
       });
+
+      // Confirm the paid order in the owner's Slack.
+      const company = await base44.entities.Company.get(order.company_id).catch(() => null);
+      base44.functions
+        .invoke('notifySlackActivity', {
+          event: 'order_paid',
+          order_number: order.order_number,
+          customer_name: order.customer_name,
+          total: order.total_amount,
+          currency: company?.currency,
+          payment_method: order.payment_method,
+        })
+        .catch(() => {});
+
+      return updated;
     },
     onSuccess: () => {
       queryClient.invalidateQueries(["onlineOrders"]);

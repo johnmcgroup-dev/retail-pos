@@ -22,5 +22,18 @@ export async function setDeliveryStatus(delivery, status) {
     patch.delivered_at = now;
   }
 
-  return base44.entities.Delivery.update(delivery.id, patch);
+  const updated = await base44.entities.Delivery.update(delivery.id, patch);
+
+  // Let the owner know on Slack that the shipment moved on.
+  base44.functions
+    .invoke("notifySlackActivity", {
+      event: "delivery_status",
+      delivery_number: updated?.delivery_number || delivery.delivery_number,
+      customer_name: updated?.customer_name || delivery.customer_name,
+      destination: updated?.delivery_address || delivery.delivery_address,
+      status,
+    })
+    .catch(() => {});
+
+  return updated;
 }
