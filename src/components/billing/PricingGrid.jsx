@@ -1,6 +1,7 @@
 import React from "react";
 import { Check } from "lucide-react";
 import { PLANS, PLAN_ORDER, annualBreakdown, planUsd } from "@/lib/plans";
+import RateNotice from "@/components/billing/RateNotice";
 
 /**
  * The full plan board shown on signup: every option, its price in the visitor's
@@ -19,6 +20,7 @@ export default function PricingGrid({ config, pricing }) {
           {pricing.countryLabel} · plan prices are set in US dollars
         </p>
       )}
+      <RateNotice pricing={pricing} className="mb-2" />
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
       {PLAN_ORDER.map((id) => {
         const plan = PLANS[id];

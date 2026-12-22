@@ -6,6 +6,8 @@
  * currency by hand; the choice is remembered on the device.
  */
 
+import { base44 } from "@/api/base44Client";
+
 export const COUNTRIES = [
   { code: "NG", name: "Nigeria", currency: "NGN" },
   { code: "US", name: "United States", currency: "USD" },
@@ -50,43 +52,13 @@ export const COUNTRIES = [
 
 export const CURRENCIES = [...new Set(COUNTRIES.map((c) => c.currency))].sort();
 
-/** Used until a live rate arrives, and if the rate service cannot be reached. */
-export const FALLBACK_RATES = {
-  USD: 1,
-  NGN: 1500,
-  GBP: 0.79,
-  EUR: 0.92,
-  CAD: 1.36,
-  AUD: 1.52,
-  NZD: 1.66,
-  GHS: 15.5,
-  KES: 129,
-  ZAR: 18.2,
-  UGX: 3700,
-  TZS: 2650,
-  RWF: 1330,
-  EGP: 48,
-  XAF: 604,
-  XOF: 604,
-  AED: 3.67,
-  SAR: 3.75,
-  INR: 84,
-  BRL: 5.6,
-  MXN: 18.5,
-  JPY: 152,
-  CNY: 7.2,
-  TRY: 34,
-  PKR: 278,
-  CHF: 0.88,
-  SEK: 10.5,
-  NOK: 10.7,
-  DKK: 6.9,
-  PLN: 4,
-};
-
-export const RATES_URL = "https://open.er-api.com/v6/latest/USD";
+/**
+ * Rates are read by the app's `getExchangeRates` function, which uses the source
+ * the developer configured. There is deliberately no built-in fallback rate: if
+ * no reliable rate is available, screens show the USD price instead.
+ */
 const RATES_CACHE_KEY = "mrp-fx-rates";
-const RATES_TTL = 12 * 60 * 60 * 1000;
+const RATES_TTL = 6 * 60 * 60 * 1000;
 const COUNTRY_KEY = "mrp-pricing-country";
 const CURRENCY_KEY = "mrp-pricing-currency";
 
@@ -193,34 +165,34 @@ export function formatMoney(amount, currency = "USD") {
   }
 }
 
-/** Cached rates, refreshed from the public rate service every 12 hours. */
+/**
+ * Conversion rates with the name of their source and the time they were fetched.
+ * `available: false` means no reliable rate came back — callers show USD.
+ */
 export async function loadRates() {
   try {
     const cached = JSON.parse(localStorage.getItem(RATES_CACHE_KEY) || "null");
-    if (cached && cached.rates && Date.now() - cached.fetchedAt < RATES_TTL) {
-      return { rates: cached.rates, live: true, fetchedAt: cached.fetchedAt };
+    if (cached?.rates && Date.now() - cached.fetchedAt < RATES_TTL) {
+      return { ...cached, available: true };
     }
   } catch (_) {}
 
   try {
-    const res = await fetch(RATES_URL);
-    const json = await res.json();
-    if (json?.rates) {
-      const rates = { ...FALLBACK_RATES, ...json.rates };
+    const { data } = await base44.functions.invoke("getExchangeRates", {});
+    if (data?.ok && data.rates) {
+      const result = {
+        rates: { ...data.rates, USD: 1 },
+        source: data.source || "",
+        fetchedAt: Date.parse(data.fetched_at) || Date.now(),
+        available: true,
+      };
       try {
-        localStorage.setItem(
-          RATES_CACHE_KEY,
-          JSON.stringify({ rates, fetchedAt: Date.now() })
-        );
+        localStorage.setItem(RATES_CACHE_KEY, JSON.stringify(result));
       } catch (_) {}
-      return { rates, live: true, fetchedAt: Date.now() };
+      return result;
     }
-  } catch (_) {}
-
-  try {
-    const cached = JSON.parse(localStorage.getItem(RATES_CACHE_KEY) || "null");
-    if (cached?.rates) return { rates: cached.rates, live: false, fetchedAt: cached.fetchedAt };
-  } catch (_) {}
-
-  return { rates: FALLBACK_RATES, live: false, fetchedAt: null };
+    return { rates: null, source: data?.source || "", fetchedAt: null, available: false };
+  } catch (_) {
+    return { rates: null, source: "", fetchedAt: null, available: false };
+  }
 }

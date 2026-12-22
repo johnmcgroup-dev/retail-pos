@@ -1,6 +1,7 @@
 import React from "react";
 import { Globe } from "lucide-react";
 import { CURRENCIES } from "@/lib/currency";
+import RateNotice from "@/components/billing/RateNotice";
 
 /**
  * Country and currency for every price on the screen. The country picks its
@@ -9,7 +10,6 @@ import { CURRENCIES } from "@/lib/currency";
  */
 export default function CurrencyPicker({ pricing, className = "" }) {
   if (!pricing) return null;
-  const rate = pricing.rate;
 
   return (
     <div className={`rounded-xl border border-slate-200 bg-white p-3 ${className}`}>
@@ -48,13 +48,7 @@ export default function CurrencyPicker({ pricing, className = "" }) {
         </select>
       </div>
 
-      <p className="text-[10px] text-slate-500 mt-2">
-        {rate
-          ? `1 USD = ${rate.toLocaleString("en", { maximumFractionDigits: 2 })} ${pricing.currency} · ${
-              pricing.live ? "live rate" : "estimated rate"
-            }`
-          : "Loading today's exchange rate…"}
-      </p>
+      <RateNotice pricing={pricing} className="mt-2" />
       <p className="text-[10px] text-slate-400 mt-0.5">
         Plan prices are set in US dollars and charged in USD — the amount above is the local
         equivalent, so your bank may convert at a slightly different rate.

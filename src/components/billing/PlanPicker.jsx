@@ -1,6 +1,7 @@
 import React from "react";
 import { Check, CreditCard, Gift, Infinity as InfinityIcon } from "lucide-react";
 import { PLANS, PLAN_ORDER, planUsd } from "@/lib/plans";
+import RateNotice from "@/components/billing/RateNotice";
 
 const TAGS = {
   trial: { label: "No card required", icon: CreditCard, tone: "bg-emerald-600" },
@@ -83,11 +84,15 @@ export default function PlanPicker({ plan, onChange, config, pricing }) {
         </ul>
         <p className="text-[11px] leading-relaxed text-slate-600 mt-2">{selected.terms}</p>
         {pricing && planUsd(plan, config) > 0 && (
-          <p className="text-[10px] text-slate-400 mt-1.5">
-            Charged in USD. {pricing.format(planUsd(plan, config))} at 1 USD ={" "}
-            {pricing.rate ? pricing.rate.toLocaleString("en", { maximumFractionDigits: 2 }) : "—"}{" "}
-            {pricing.currency} — your bank may convert at a slightly different rate.
-          </p>
+          <>
+            <p className="text-[10px] text-slate-500 mt-1.5">
+              Billed in USD: {pricing.usd(planUsd(plan, config))}
+              {pricing.conversionAvailable && pricing.currency !== "USD" && (
+                <> · about {pricing.format(planUsd(plan, config))} today</>
+              )}
+            </p>
+            <RateNotice pricing={pricing} className="mt-1" />
+          </>
         )}
       </div>
     </div>

@@ -9,7 +9,12 @@ import { Textarea } from "@/components/ui/textarea";
 import DrawerSelect from "@/components/shared/DrawerSelect";
 import { BILLING_DEFAULTS, STATUS_FOR_BILLING } from "@/lib/billing";
 import { GATEWAYS } from "@/lib/gateways";
-import { CreditCard, ShieldCheck } from "lucide-react";
+import { CreditCard, Globe, ShieldCheck } from "lucide-react";
+
+const RATE_SOURCES = [
+  { value: "open_er_api", label: "Open Exchange Rates API (market rate)" },
+  { value: "custom", label: "Custom feed (e.g. parallel / black-market provider)" },
+];
 
 const STATUS_OPTIONS = [
   { value: "pending_activation", label: "Awaiting activation (locked)" },
@@ -83,6 +88,12 @@ export default function DeveloperBillingControls({ company }) {
         paystack_enabled: !!rules.paystack_enabled,
         paystack_checkout_url: (rules.paystack_checkout_url || "").trim(),
         bank_transfer_enabled: !!rules.bank_transfer_enabled,
+        rate_source: rules.rate_source === "custom" ? "custom" : "open_er_api",
+        rate_source_label: (rules.rate_source_label || "").trim(),
+        rate_source_url: (rules.rate_source_url || "").trim(),
+        // Clear the stored rates so the next visitor loads from the new source.
+        rates_cache: {},
+        rates_cached_at: null,
       };
       return storedConfig
         ? base44.entities.BillingConfig.update(storedConfig.id, payload)
@@ -280,6 +291,60 @@ export default function DeveloperBillingControls({ company }) {
           </p>
           <Button onClick={() => saveRules.mutate()} disabled={saveRules.isPending}>
             {saveRules.isPending ? "Saving..." : "Save gateway settings"}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="border-purple-200">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Globe className="w-5 h-5 text-purple-600" />
+            Currency conversion rate
+          </CardTitle>
+          <p className="text-xs text-slate-500">
+            Plan prices stay in USD — this only sets the rate used to show a local equivalent.
+            Customers always see the rate's source and when it was last updated. If no rate can be
+            read, they see the USD price and a note that local conversion is unavailable.
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div>
+            <Label className="text-sm font-semibold text-slate-700">Rate source</Label>
+            <DrawerSelect
+              value={rules.rate_source || "open_er_api"}
+              onValueChange={(value) => setRules({ ...rules, rate_source: value })}
+              options={RATE_SOURCES}
+              label="Rate source"
+              triggerClassName="w-full mt-1 px-3 py-2 border border-slate-300 rounded-md text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <Label className="text-sm font-semibold text-slate-700">Source name shown to customers</Label>
+              <Input
+                className="mt-1"
+                placeholder="e.g. Aboki FX — parallel market"
+                value={rules.rate_source_label || ""}
+                onChange={(e) => setRules({ ...rules, rate_source_label: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label className="text-sm font-semibold text-slate-700">Custom feed URL (JSON)</Label>
+              <Input
+                className="mt-1"
+                placeholder="https://…/rates.json"
+                value={rules.rate_source_url || ""}
+                onChange={(e) => setRules({ ...rules, rate_source_url: e.target.value })}
+                disabled={rules.rate_source !== "custom"}
+              />
+              <p className="text-xs text-slate-500 mt-1">
+                HTTPS only, no key needed. Any of {"{ rates: { NGN: 1540 } }"}, conversion_rates or a
+                flat currency map works.
+              </p>
+            </div>
+          </div>
+          <Button onClick={() => saveRules.mutate()} disabled={saveRules.isPending}>
+            {saveRules.isPending ? "Saving..." : "Save rate source"}
           </Button>
         </CardContent>
       </Card>

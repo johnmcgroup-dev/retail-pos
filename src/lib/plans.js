@@ -64,8 +64,9 @@ export const PLANS = {
     limits: { users: null, products: null },
     terms:
       "$48 × 12 = $576 charged once, covering 14 months of access: 12 paid months plus 2 free. " +
-      "That is about $41.14 a month — $110 less than 14 months on the monthly plan. " +
-      "Unlimited products, multiple branches and unlimited user accounts.",
+      "Access runs for exactly 14 months from the day the payment is confirmed, then renews at the " +
+      "same annual price unless you cancel before then. That is about $41.14 a month — $110 less than " +
+      "14 months on the monthly plan. Unlimited products, multiple branches and unlimited user accounts.",
   },
   unlimited: {
     id: "unlimited",
@@ -76,13 +77,16 @@ export const PLANS = {
     highlights: [
       "Unlimited product registration",
       "Unlimited branches & users",
+      "Every module, plus email support",
       "No renewal, no expiry",
-      "Lifetime access to the platform",
     ],
     limits: { users: null, products: null, noExpiry: true },
     terms:
-      "$3,500 paid once. Includes unlimited product registration, unlimited branches and unlimited user " +
-      "accounts, with no renewal and no expiry date — access stays open for the life of the account.",
+      "$3,500 paid once. What it includes: unlimited product registration, unlimited branches and " +
+      "unlimited user accounts; every module in the app (POS, inventory, purchasing, accounting, " +
+      "payroll, loyalty, deliveries and the online store); updates for the life of the account; and " +
+      "email support. No renewal and no expiry date — the store stays open for as long as the account " +
+      "exists, with no further subscription charges.",
   },
 };
 

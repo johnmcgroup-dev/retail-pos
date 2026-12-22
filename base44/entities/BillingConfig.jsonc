@@ -90,6 +90,36 @@
       "default": true,
       "description": "Offer manual bank transfer, confirmed by the platform owner"
     },
+    "rate_source": {
+      "type": "string",
+      "enum": [
+        "open_er_api",
+        "custom"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "open_er_api",
+      "description": "Where the USD to local-currency conversion rate is read from"
+    },
+    "rate_source_label": {
+      "type": "string",
+      "description": "Name shown to customers beside the converted price, e.g. Aboki FX (parallel market)"
+    },
+    "rate_source_url": {
+      "type": "string",
+      "description": "HTTPS JSON feed used when the rate source is custom"
+    },
+    "rates_cache": {
+      "type": "object",
+      "description": "Last successfully fetched USD rates, keyed by currency code"
+    },
+    "rates_cached_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the cached conversion rates were fetched"
+    },
     "updated_by": {
       "type": "string",
       "description": "Email of the developer who last changed these rules"

@@ -10,30 +10,33 @@ import {
 } from "@/lib/currency";
 
 /**
- * Country + currency for every price shown to a visitor, with live conversion
- * from the USD plan prices. The visitor's pick is remembered on the device.
+ * Country + currency for every price shown to a visitor, with conversion from the
+ * USD plan prices. The visitor's pick is remembered on the device. When no
+ * reliable rate is available the USD price is shown instead of a made-up number.
  */
 export default function usePricing() {
   const [country, setCountryState] = useState(() => guessCountry());
   const [currency, setCurrencyState] = useState(() => storedCurrency() || currencyForCountry(guessCountry()));
   const [rates, setRates] = useState(null);
-  const [live, setLive] = useState(false);
+  const [source, setSource] = useState("");
   const [fetchedAt, setFetchedAt] = useState(null);
+  const [available, setAvailable] = useState(false);
 
   useEffect(() => {
     let active = true;
     loadRates().then((result) => {
       if (!active) return;
       setRates(result.rates);
-      setLive(result.live);
+      setSource(result.source || "");
       setFetchedAt(result.fetchedAt);
+      setAvailable(!!result.available);
     });
     return () => {
       active = false;
     };
   }, []);
 
-  const rate = rates?.[currency] ?? null;
+  const rate = available ? rates?.[currency] ?? null : null;
 
   const value = useMemo(
     () => ({
@@ -42,7 +45,10 @@ export default function usePricing() {
       currency,
       rate,
       ratesReady: !!rates,
-      live,
+      live: available,
+      conversionAvailable: !!rate,
+      rateSource: source,
+      rateUpdatedAt: fetchedAt,
       fetchedAt,
       countries: COUNTRIES,
       setCountry(next) {
@@ -60,12 +66,17 @@ export default function usePricing() {
       convert(usd) {
         return Number(usd || 0) * (rate || 1);
       },
-      /** "$49" → "₦73,500" for the selected currency. */
+      /** "$49" → "₦73,500" for the selected currency, or "$49" when no rate. */
       format(usd) {
-        return formatMoney(Number(usd || 0) * (rate || 1), currency);
+        if (!rate) return formatMoney(Number(usd || 0), "USD");
+        return formatMoney(Number(usd || 0) * rate, currency);
+      },
+      /** The USD reference amount, always shown beside a converted price. */
+      usd(usd) {
+        return formatMoney(Number(usd || 0), "USD");
       },
     }),
-    [country, currency, rate, rates, live, fetchedAt]
+    [country, currency, rate, rates, available, source, fetchedAt]
   );
 
   return value;
