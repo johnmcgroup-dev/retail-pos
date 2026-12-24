@@ -106,7 +106,7 @@ export default function BillingPanel({ company }) {
               <div>
                 <p className="text-slate-600">Activation fee</p>
                 <p className="font-semibold text-slate-900">
-                  {formatMoney(activationFee(company, config), config.pricing_currency || "USD")}{" "}
+                  {formatMoney(pricing.amount(activationFee(company, config)), pricing.chargeCurrency)}{" "}
                   <span className={company.activation_paid ? "text-green-600" : "text-amber-600"}>
                     {company.activation_paid ? "paid" : "unpaid"}
                   </span>
