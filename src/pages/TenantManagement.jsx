@@ -84,31 +84,18 @@ export default function TenantManagement() {
       const platformRole = ["super_admin", "owner", "admin", "manager"].includes(inviteForm.role_level) ? "admin" : "user";
       await base44.users.inviteUser(inviteForm.email, platformRole);
 
-      // Tag user with tenant_id, company_id, role_level
-      try {
-        const existing = await base44.entities.User.filter({ email: inviteForm.email });
-        if (existing.length > 0) {
-          await base44.entities.User.update(existing[0].id, {
-            tenant_id: inviteForm.company_id,
-            company_id: inviteForm.company_id,
-            role_level: inviteForm.role_level,
-          });
-        }
-      } catch (_) {}
-
+      // Attach the invitee to the chosen store on the server.
+      const attach = () =>
+        base44.functions
+          .invoke("inviteUserToTenant", {
+            email: inviteForm.email,
+            role: inviteForm.role_level,
+            companyId: inviteForm.company_id,
+          })
+          .catch(() => null);
+      await attach();
       // Retry after 3s for brand-new users
-      setTimeout(async () => {
-        try {
-          const users2 = await base44.entities.User.filter({ email: inviteForm.email });
-          if (users2.length > 0 && !users2[0].tenant_id) {
-            await base44.entities.User.update(users2[0].id, {
-              tenant_id: inviteForm.company_id,
-              company_id: inviteForm.company_id,
-              role_level: inviteForm.role_level,
-            });
-          }
-        } catch (_) {}
-      }, 3000);
+      setTimeout(attach, 3000);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(["all_users"]);
@@ -134,7 +121,10 @@ export default function TenantManagement() {
 
   const removeUserFromTenantMutation = useMutation({
     mutationFn: ({ userId }) =>
-      base44.entities.User.update(userId, { tenant_id: null, company_id: null, role_level: "user" }),
+      base44.functions.invoke("setUserAccess", {
+        userId,
+        patch: { tenant_id: null, company_id: null, role_level: "user" },
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries(["all_users"]);
       toast({ title: "User removed from tenant" });
@@ -143,7 +133,7 @@ export default function TenantManagement() {
 
   const updateRoleMutation = useMutation({
     mutationFn: ({ userId, role_level }) =>
-      base44.entities.User.update(userId, { role_level }),
+      base44.functions.invoke("setUserAccess", { userId, patch: { role_level } }),
     onSuccess: () => {
       queryClient.invalidateQueries(["all_users"]);
       toast({ title: "Role updated" });

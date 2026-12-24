@@ -51,6 +51,16 @@ export default function BillingGate({ company, canManage = true, preview = false
   const reference = `MYR-${String(company?.id || "").slice(-6).toUpperCase()}`;
   const storeName = company?.store_name || company?.name || "your store";
 
+  // What is actually due at setup or renewal: the plan price converted into the
+  // tenant's own currency whenever a live rate is available, otherwise USD.
+  const chargeAmount = pricing.amount(planAmountUsd);
+  const chargeCurrency = pricing.chargeCurrency;
+  const dueLabel = formatMoney(chargeAmount, chargeCurrency);
+  const usdReference =
+    chargeCurrency === (config.pricing_currency || "USD")
+      ? ""
+      : ` ≈ ${formatMoney(planAmountUsd, config.pricing_currency || "USD")}`;
+
   // Only the gateways that are switched on AND support this country/currency.
   const gateways = useMemo(
     () => availableGateways(pricing.country, pricing.currency, config),
@@ -63,8 +73,8 @@ export default function BillingGate({ company, canManage = true, preview = false
     ? gatewayLink(gateway, config, {
         reference,
         plan,
-        amount: planAmountUsd,
-        currency: config.pricing_currency || "USD",
+        amount: chargeAmount,
+        currency: chargeCurrency,
       })
     : "";
 
@@ -89,7 +99,8 @@ export default function BillingGate({ company, canManage = true, preview = false
       base44.entities.Company.update(company.id, {
         billing_cycle: billingCycleFor(plan),
         subscription_plan: plan === "unlimited" ? "one_time" : plan,
-        subscription_amount: planAmountUsd,
+        subscription_amount: chargeAmount,
+        billing_currency: chargeCurrency,
         payment_requested_at: new Date().toISOString(),
       }),
     onSuccess: () => setRequested(true),
@@ -198,14 +209,16 @@ export default function BillingGate({ company, canManage = true, preview = false
                   <span className="font-semibold text-slate-900">{planLabel(plan)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-600">Amount</span>
+                  <span className="text-slate-600">Amount due</span>
                   <span className="font-bold text-slate-900">
-                    {formatMoney(planAmountUsd, config.pricing_currency || "USD")}
+                    {formatMoney(chargeAmount, chargeCurrency)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-600">Local equivalent</span>
-                  <span className="font-semibold text-slate-900">{pricing.format(planAmountUsd)}</span>
+                  <span className="text-slate-600">Plan price</span>
+                  <span className="font-semibold text-slate-900">
+                    {formatMoney(planAmountUsd, config.pricing_currency || "USD")}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-600">Store code</span>
@@ -305,16 +318,14 @@ export default function BillingGate({ company, canManage = true, preview = false
                   <span className="text-slate-600">{planLabel(plan)}</span>
                   <span className="font-semibold text-slate-900">
                     {plan === "trial"
-                      ? `Free · 14 days · no card required (${pricing.currency})`
-                      : `${formatMoney(planAmountUsd, config.pricing_currency || "USD")} · ${pricing.format(
-                          planAmountUsd
-                        )}`}
+                      ? "Free · 14 days · no card required"
+                      : `${formatMoney(planAmountUsd, config.pricing_currency || "USD")} · ${dueLabel}`}
                   </span>
                 </div>
                 <div className="flex justify-between border-t pt-2">
                   <span className="font-semibold text-slate-900">Due today</span>
                   <span className="text-lg font-bold text-blue-700">
-                    {plan === "trial" ? "Nothing — no card required" : pricing.format(planAmountUsd)}
+                    {plan === "trial" ? "Nothing — no card required" : `${dueLabel}${usdReference}`}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-400 flex items-start gap-1">
@@ -340,7 +351,7 @@ export default function BillingGate({ company, canManage = true, preview = false
                 ) : plan === "trial" ? (
                   <><Clock className="w-5 h-5 mr-2" /> Start my 14-day free trial</>
                 ) : (
-                  <><CreditCard className="w-5 h-5 mr-2" /> Pay {pricing.format(planAmountUsd)} — continue</>
+                  <><CreditCard className="w-5 h-5 mr-2" /> Pay {dueLabel} — continue</>
                 )}
               </Button>
 

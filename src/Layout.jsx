@@ -379,7 +379,9 @@ export default function Layout({ children, currentPageName }) {
           setActiveCurrency(activeCompany.currency || "NGN", activeCompany.show_currency_symbol !== false);
           // Auto-fix: set company_id on user if missing so RLS allows Sale creation
           if (!currentUser.company_id) {
-            await base44.auth.updateMe({ company_id: activeCompany.id });
+            await base44.functions.invoke("claimTenant", {
+              tenantId: currentUser.tenant_id || activeCompany.id,
+            });
           }
         }
       } catch (error) {

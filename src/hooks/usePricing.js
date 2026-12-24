@@ -66,6 +66,12 @@ export default function usePricing() {
       convert(usd) {
         return Number(usd || 0) * (rate || 1);
       },
+      /** The amount due in whole units of the currency it is actually charged in. */
+      amount(usd) {
+        return rate ? Math.round(Number(usd || 0) * rate) : Number(usd || 0);
+      },
+      /** The currency a tenant is charged in: their own when a live rate exists. */
+      chargeCurrency: rate ? currency : "USD",
       /** "$49" → "₦73,500" for the selected currency, or "$49" when no rate. */
       format(usd) {
         if (!rate) return formatMoney(Number(usd || 0), "USD");

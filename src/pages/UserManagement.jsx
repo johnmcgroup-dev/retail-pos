@@ -189,7 +189,8 @@ export default function UserManagement() {
   }, [isSuperAdmin, matchedUsers, companies, company, groupCompanyId]);
 
   const updateRoleMutation = useMutation({
-    mutationFn: ({ userId, role }) => base44.entities.User.update(userId, { role_level: role }),
+    mutationFn: ({ userId, role }) =>
+      base44.functions.invoke("setUserAccess", { userId, patch: { role_level: role } }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       toast({ title: "Role updated successfully" });
@@ -197,7 +198,8 @@ export default function UserManagement() {
   });
 
   const accessMutation = useMutation({
-    mutationFn: ({ userId, isActive }) => base44.entities.User.update(userId, { is_active: isActive }),
+    mutationFn: ({ userId, isActive }) =>
+      base44.functions.invoke("setUserAccess", { userId, patch: { is_active: isActive } }),
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       toast({ title: vars.isActive ? "Access restored" : "Access suspended" });
@@ -207,7 +209,10 @@ export default function UserManagement() {
 
   const branchesMutation = useMutation({
     mutationFn: ({ userId, branchIds }) =>
-      base44.entities.User.update(userId, { branch_ids: branchIds, warehouse_id: branchIds[0] || null }),
+      base44.functions.invoke("setUserAccess", {
+        userId,
+        patch: { branch_ids: branchIds, warehouse_id: branchIds[0] || null },
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       setBranchUser(null);
@@ -217,7 +222,8 @@ export default function UserManagement() {
   });
 
   const editUserMutation = useMutation({
-    mutationFn: ({ userId, data }) => base44.entities.User.update(userId, data),
+    mutationFn: ({ userId, data }) =>
+      base44.functions.invoke("setUserAccess", { userId, patch: data }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       setEditUser(null);
@@ -238,7 +244,10 @@ export default function UserManagement() {
 
   const removeUserMutation = useMutation({
     mutationFn: ({ userId }) =>
-      base44.entities.User.update(userId, { tenant_id: null, company_id: null, role: "user", branch_ids: [] }),
+      base44.functions.invoke("setUserAccess", {
+        userId,
+        patch: { tenant_id: null, company_id: null, role_level: "user", branch_ids: [] },
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       setRemoveTarget(null);
@@ -256,31 +265,19 @@ export default function UserManagement() {
 
       await base44.users.inviteUser(inviteForm.email, platformRole);
 
-      // Tag user with tenant_id, company_id, and role_level
-      try {
-        const existingUsers = await base44.entities.User.filter({ email: inviteForm.email });
-        if (existingUsers.length > 0 && !existingUsers[0].tenant_id) {
-          await base44.entities.User.update(existingUsers[0].id, {
-            tenant_id: company.id,
-            company_id: company.id,
-            role_level: inviteForm.role,
-          });
-        }
-      } catch (_) { /* not critical */ }
-
+      // Attach the invitee to this store on the server — a user's tenant can only
+      // be written there, never from a browser session.
+      const attach = () =>
+        base44.functions
+          .invoke("inviteUserToTenant", {
+            email: inviteForm.email,
+            role: inviteForm.role,
+            companyId: company.id,
+          })
+          .catch(() => null);
+      await attach();
       // Retry after 3s for brand-new users whose record appears with a delay
-      setTimeout(async () => {
-        try {
-          const users2 = await base44.entities.User.filter({ email: inviteForm.email });
-          if (users2.length > 0 && !users2[0].tenant_id) {
-            await base44.entities.User.update(users2[0].id, {
-              tenant_id: company.id,
-              company_id: company.id,
-              role_level: inviteForm.role,
-            });
-          }
-        } catch (_) {}
-      }, 3000);
+      setTimeout(attach, 3000);
 
       // Generate an encrypted invite link so the invitee auto-joins this tenant on first login
       const link = `${window.location.origin}/?inv=${encryptTenantId(company.id)}`;

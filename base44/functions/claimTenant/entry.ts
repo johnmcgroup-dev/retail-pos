@@ -1,21 +1,26 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 
 /**
- * Called on first login when a ?tid= param is in the URL.
+ * Called on first login when a ?tid= / ?inv= param is in the URL.
  * Assigns tenant_id + company_id to the currently-logged-in user if not already set.
+ *
+ * The tenant fields are locked on the User entity, so this runs with the service
+ * role: the invite link is the entitlement, and the tenant id inside it is
+ * unguessable.
  *
  * Body: { tenantId }
  * Returns: { success, alreadySet }
  */
-Deno.serve(async (req) => {
+export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { tenantId } = await req.json();
+    const body = await req.json().catch(() => ({}));
+    const tenantId = body?.tenantId;
     if (!tenantId) {
       return Response.json({ error: 'tenantId is required' }, { status: 400 });
     }
@@ -31,8 +36,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Tenant not found' }, { status: 404 });
     }
 
-    // Assign tenant
-    await base44.entities.User.update(user.id, {
+    await base44.asServiceRole.entities.User.update(user.id, {
       tenant_id: tenantId,
       company_id: tenantId,
     });
@@ -41,4 +45,4 @@ Deno.serve(async (req) => {
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

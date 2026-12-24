@@ -109,7 +109,12 @@
     },
     "subscription_amount": {
       "type": "number",
-      "description": "Amount charged for the current billing cycle"
+      "description": "Amount charged for the current billing cycle, in billing_currency"
+    },
+    "billing_currency": {
+      "type": "string",
+      "default": "USD",
+      "description": "Currency the current subscription_amount is due in \u2014 the store's local currency when a live conversion rate was applied at setup or renewal"
     },
     "next_billing_date": {
       "type": "string",

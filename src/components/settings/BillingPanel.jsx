@@ -38,6 +38,9 @@ export default function BillingPanel({ company }) {
   const state = billingState(company);
   const plan = planForCompany(company);
   const planAmount = company?.subscription_amount ?? priceFor(plan, config);
+  // The recorded amount is held in the currency it was charged in (the tenant's
+  // own when a live rate was applied), falling back to the pricing currency.
+  const amountCurrency = company?.billing_currency || config.pricing_currency || "USD";
 
   // The store's usage history starts the day it first opened the app. Tenants
   // created before this was recorded fall back to their sign-up date.
@@ -56,7 +59,8 @@ export default function BillingPanel({ company }) {
       base44.entities.Company.update(company.id, {
         billing_cycle: nextPlan === "annual" ? "annual" : "monthly",
         subscription_plan: nextPlan === "unlimited" ? "one_time" : nextPlan,
-        subscription_amount: priceFor(nextPlan, config),
+        subscription_amount: pricing.amount(priceFor(nextPlan, config)),
+        billing_currency: pricing.chargeCurrency,
         payment_requested_at: new Date().toISOString(),
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["companies"] }),
@@ -112,8 +116,10 @@ export default function BillingPanel({ company }) {
             <div>
               <p className="text-slate-600">Plan amount</p>
               <p className="font-semibold text-slate-900">
-                {formatMoney(planAmount, config.pricing_currency || "USD")}
-                <span className="block text-xs text-slate-500">≈ {pricing.format(planAmount)}</span>
+                {formatMoney(planAmount, amountCurrency)}
+                {amountCurrency === (config.pricing_currency || "USD") && pricing.conversionAvailable && (
+                  <span className="block text-xs text-slate-500">≈ {pricing.format(planAmount)}</span>
+                )}
               </p>
             </div>
             <div>
@@ -207,7 +213,8 @@ export default function BillingPanel({ company }) {
               >
                 <span className="text-sm font-semibold flex items-center gap-1.5">
                   {option.id === "unlimited" && <Sparkles className="w-3.5 h-3.5" />}
-                  {option.label} — {pricing.format(priceFor(option.id, config))}
+                  {option.label} —{" "}
+                  {formatMoney(pricing.amount(priceFor(option.id, config)), pricing.chargeCurrency)}
                 </span>
                 <span className="text-xs opacity-70">
                   {option.note}

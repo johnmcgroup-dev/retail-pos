@@ -135,8 +135,8 @@ const AuthenticatedApp = () => {
   useEffect(() => {
     if (!isAuthenticated || !user) return;
     if (!user.company_id && user.tenant_id) {
-      base44.auth
-        .updateMe({ company_id: user.tenant_id })
+      base44.functions
+        .invoke('claimTenant', { tenantId: user.tenant_id })
         .then(() => queryClient.invalidateQueries({ queryKey: ["me"] }))
         .catch(console.error);
     }
