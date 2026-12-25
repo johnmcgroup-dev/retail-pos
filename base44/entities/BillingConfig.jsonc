@@ -67,6 +67,15 @@
       "type": "string",
       "description": "Stripe hosted checkout page (payment link or checkout session URL)"
     },
+    "paddle_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Offer Paddle at checkout \u2014 worldwide cards and local methods, with tax handled by Paddle"
+    },
+    "paddle_checkout_url": {
+      "type": "string",
+      "description": "Paddle hosted checkout link (or default payment link) for the subscription plans"
+    },
     "flutterwave_enabled": {
       "type": "boolean",
       "default": false,

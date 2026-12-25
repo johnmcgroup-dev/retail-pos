@@ -18,6 +18,15 @@ export const GATEWAYS = [
     countries: null,
   },
   {
+    id: "paddle",
+    name: "Paddle",
+    blurb: "Worldwide cards, Apple Pay, Google Pay and local methods — tax handled by Paddle",
+    enabledKey: "paddle_enabled",
+    linkKey: "paddle_checkout_url",
+    currencies: null,
+    countries: null,
+  },
+  {
     id: "flutterwave",
     name: "Flutterwave",
     blurb: "Cards, bank transfer and mobile money across Africa",

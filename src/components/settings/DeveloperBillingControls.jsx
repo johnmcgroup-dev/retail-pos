@@ -83,6 +83,8 @@ export default function DeveloperBillingControls({ company }) {
         checkout_url_first_month: (rules.checkout_url_first_month || "").trim(),
         stripe_enabled: !!rules.stripe_enabled,
         stripe_checkout_url: (rules.stripe_checkout_url || "").trim(),
+        paddle_enabled: !!rules.paddle_enabled,
+        paddle_checkout_url: (rules.paddle_checkout_url || "").trim(),
         flutterwave_enabled: !!rules.flutterwave_enabled,
         flutterwave_checkout_url: (rules.flutterwave_checkout_url || "").trim(),
         paystack_enabled: !!rules.paystack_enabled,

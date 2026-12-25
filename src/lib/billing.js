@@ -26,6 +26,8 @@ export const BILLING_DEFAULTS = {
   checkout_url_first_month: "",
   stripe_enabled: true,
   stripe_checkout_url: "",
+  paddle_enabled: false,
+  paddle_checkout_url: "",
   flutterwave_enabled: false,
   flutterwave_checkout_url: "",
   paystack_enabled: false,
